@@ -1,5 +1,7 @@
 ﻿@page "/"
-@using ScottPlot.Blazor
+@using SeniorDesign.Components.Controls
+@using SeniorDesign.src.SensorProcessing
+@using SeniorDesign.src.SensorProcessing.XSens
 
 <h1>Observation Mode</h1>
 <div class="row">
@@ -17,6 +19,12 @@
     <div class="col">
         <span>Connected: @((isConnected ? "" : "Not ") + "Connected")</span>
     </div>
+</div>
+<div class="row">
+    <div class="col">
+        <NumberBox></NumberBox>
+    </div>
+</div>
 </div>
 <div class="row">
     <div class="col">
@@ -46,8 +54,9 @@
         }
     }
 
-    private void DoSensorConnection()
+    private async void DoSensorConnection()
     {
-        
+        ISensorProcessor processor = XSensSensorProcessor.Instance;
+        isConnected = await processor.ConnectNearbySensorsAsync();
     }
 }

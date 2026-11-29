@@ -1,214 +1,172 @@
-﻿using System;
-using System.Collections.Generic;
+﻿
 using Microsoft.EntityFrameworkCore;
-using System.Text;
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.IO;
 
-// <summary>
-// The database structure in a class format using Entity Framework Core, this starts with the Db Contexts which are the connection
-// between the database and the application, then the data models which are the tables in the database.
-// Each DbContext represents a table in the database and each data model represents a row in that table.
-// </summary>
 namespace SeniorDesign.ORM;
 
-// <summary>
-// Represents the player database connection.
-// </summary>
-public class Player : DbContext
+// Database context connecting the application to SQLite.
+// Each DbSet represents a table in the database.
+public class SeniorDesignContext : DbContext
 {
     public DbSet<PlayerData> Players { get; set; }
-
-    public string DbPath { get; }
-
-    public Player()
-    {
-        var folder = Environment.SpecialFolder.LocalApplicationData;
-        var path = Environment.GetFolderPath(folder);
-        DbPath = System.IO.Path.Join(path, "Database.db");
-    }
-}
-
-// <summary>
-// Represents the session database connection.
-// </summary>
-public class Session : DbContext
-{
     public DbSet<SessionData> Sessions { get; set; }
-    public string DbPath { get; }
-    public Session()
-    {
-        var folder = Environment.SpecialFolder.LocalApplicationData;
-        var path = Environment.GetFolderPath(folder);
-        DbPath = System.IO.Path.Join(path, "Database.db");
-    }
-}
-
-//<summary>
-// Represents the movement database connection.
-//</summary>
-public class Motion : DbContext
-{
     public DbSet<MotionData> Motions { get; set; }
-    public string DbPath { get; }
-    public Motion()
-    {
-        var folder = Environment.SpecialFolder.LocalApplicationData;
-        var path = Environment.GetFolderPath(folder);
-        DbPath = System.IO.Path.Join(path, "Database.db");
-    }
-}
-
-// <summary>
-// Represents the threshold database connection.
-// </summary>
-public class Threshold : DbContext
-{
     public DbSet<ThresholdData> Thresholds { get; set; }
-    public string DbPath { get; }
-    public Threshold()
-    {
-        var folder = Environment.SpecialFolder.LocalApplicationData;
-        var path = Environment.GetFolderPath(folder);
-        DbPath = System.IO.Path.Join(path, "Database.db");
-    }
-}
-
-// <summary>
-// Represents the sensor file database connection.
-// </summary>
-public class SensorFile : DbContext
-{
     public DbSet<SensorFileData> SensorFiles { get; set; }
-    public string DbPath { get; }
-    public SensorFile()
-    {
-        var folder = Environment.SpecialFolder.LocalApplicationData;
-        var path = Environment.GetFolderPath(folder);
-        DbPath = System.IO.Path.Join(path, "Database.db");
-    }
-}
-
-// <summary>
-// Represents the video file database connection.
-// </summary>
-public class VideoFile : DbContext
-{
     public DbSet<VideoFileData> VideoFiles { get; set; }
-    public string DbPath { get; }
-    public VideoFile()
-    {
-        var folder = Environment.SpecialFolder.LocalApplicationData;
-        var path = Environment.GetFolderPath(folder);
-        DbPath = System.IO.Path.Join(path, "Database.db");
-    }
-}
-
-// <summary>
-// Represents the settings database connection.
-// </summary>
-public class Settings : DbContext
-{
     public DbSet<SettingsData> UserSettings { get; set; }
+
     public string DbPath { get; }
-    public Settings()
+
+    public SeniorDesignContext()
     {
         var folder = Environment.SpecialFolder.LocalApplicationData;
         var path = Environment.GetFolderPath(folder);
-        DbPath = System.IO.Path.Join(path, "Database.db");
+
+        DbPath = Path.Join(path, "Database.db");
+    }
+
+    protected override void OnConfiguring(
+        DbContextOptionsBuilder options)
+    {
+        options.UseSqlite($"Data Source={DbPath}");
     }
 }
 
 
-
-// <summary>
-//Below is the data models for the database, these are the tables in the database.
-// We start with the PlayerData model.
-// </summary>
+// Player data model
 public class PlayerData
 {
+    [Key]
     public int Player_ID { get; set; }
-    public string Name { get; set; }
+
+    public string Name { get; set; } = string.Empty;
     public int Age { get; set; }
     public double Height { get; set; }
-    public string Sex { get; set; }
-    public SettingsData Settings_ID { get; set; }
+    public string Sex { get; set; } = string.Empty;
+
+    // Foreign key
+    [ForeignKey(nameof(Settings))]
+    public int Settings_ID { get; set; }
+
+    // Navigation property
+    public SettingsData Settings { get; set; } = null!;
 }
 
-// <summary>
-// Below is the SessionData model.  
-// </summary>
+
+// Session data model
 public class SessionData
 {
+    [Key]
     public int Session_ID { get; set; }
-    public string Type { get; set; }
-    public string Description { get; set; }
+
+    public string Type { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
     public double Duration_s { get; set; }
     public DateTime Date { get; set; }
-    public ThresholdData Threshold_ID { get; set; }
-    public PlayerData Player_ID { get; set; }
+
+    // Foreign keys
+    [ForeignKey(nameof(Threshold))]
+    public int Threshold_ID { get; set; }
+
+    [ForeignKey(nameof(Player))]
+    public int Player_ID { get; set; }
+
+    // Navigation properties
+    public ThresholdData Threshold { get; set; } = null!;
+    public PlayerData Player { get; set; } = null!;
 }
 
-// <summary>
-// Below is the MovementData model.
-// </summary>
+
+// Motion data model
 public class MotionData
 {
+    [Key]
     public int Motion_ID { get; set; }
+
     public double IncomingBallSpeed_m_s { get; set; }
     public double OutgoingBallSpeed_m_s { get; set; }
-    public SessionData Session_ID { get; set; }
+
+    // Foreign key
+    [ForeignKey(nameof(Session))]
+    public int Session_ID { get; set; }
+
+    // Navigation property
+    public SessionData Session { get; set; } = null!;
 }
 
-// <summary>
-// Below is the ThresholdData model.
-// </summary>
+
+// Threshold data model
 public class ThresholdData
 {
+    [Key]
     public int Threshold_ID { get; set; }
+
     public double XPositionCap { get; set; }
     public double YPositionCap { get; set; }
     public double ZPositionCap { get; set; }
+
     public double XVelocityCap { get; set; }
     public double YVelocityCap { get; set; }
     public double ZVelocityCap { get; set; }
+
     public double XAccelerationCap { get; set; }
     public double YAccelerationCap { get; set; }
     public double ZAccelerationCap { get; set; }
 }
 
-// <summary>
-// Below is the SensorFileData model.
-// </summary>
+
+// Sensor file data model
 public class SensorFileData
 {
+    [Key]
     public int File_ID { get; set; }
-    public string FilePath { get; set; }
+
+    public string FilePath { get; set; } = string.Empty;
     public double Size_KB { get; set; }
-    public string FileType { get; set; }
-    public MotionData Motion_ID { get; set; }
+    public string FileType { get; set; } = string.Empty;
+
+    // Foreign key
+    [ForeignKey(nameof(Motion))]
+    public int Motion_ID { get; set; }
+
+    // Navigation property
+    public MotionData Motion { get; set; } = null!;
 }
 
-// <summary>
-// Below is the VideoFileData model.
-// </summary>
+
+// Video file data model
 public class VideoFileData
 {
+    [Key]
     public int File_ID { get; set; }
+
     public double Length_s { get; set; }
     public int resolutionWidth { get; set; }
     public int resolutionHeight { get; set; }
     public double FrameRate { get; set; }
-    public string FilePath { get; set; }
+    public string FilePath { get; set; } = string.Empty;
     public double Size_KB { get; set; }
-    public string FileType { get; set; }
-    public MotionData Motion_ID { get; set; }
+    public string FileType { get; set; } = string.Empty;
+
+    // Foreign key
+    [ForeignKey(nameof(Motion))]
+    public int Motion_ID { get; set; }
+
+    // Navigation property
+    public MotionData Motion { get; set; } = null!;
 }
 
-// <summary>
-// Below is the SettingsData model.
-// </summary>
+
+// Settings data model
 public class SettingsData
 {
+    [Key]
     public int Setting_ID { get; set; }
-    public string BeepStyle { get; set; }
-    public string UnitSystem { get; set; }
+
+    public string BeepStyle { get; set; } = string.Empty;
+    public string UnitSystem { get; set; } = string.Empty;
 }

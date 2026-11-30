@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace SeniorDesign.src;
+namespace SeniorDesign;
 
 internal class Utils
 {

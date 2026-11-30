@@ -13,17 +13,20 @@ namespace SeniorDesign.src.SensorCollection.XSens
             XsVector? acceleration = packet?.freeAcceleration();
             Utils.ErrorIfNull(packet, orientation, acceleration);
 
+            Dictionary<string, double> data = [];
+            data.Add("Roll", orientation.roll());
+            data.Add("Pitch", orientation.pitch());
+            data.Add("Yaw", orientation.yaw());
+            data.Add("AccelerationX", acceleration.value(0));
+            data.Add("AccelerationY", acceleration.value(1));
+            data.Add("AccelerationZ", acceleration.value(2));
+
             return new SensorDataPacket
             {
                 SensorID = packet.deviceId()?.ToString() ?? string.Empty,
                 SampleTime = XSensSensorUtils.DateTimeFromSensorTime(packet.estimatedTimeOfSampling().toTimeInfo()),
                 ArrivalTime = XSensSensorUtils.DateTimeFromSensorTime(packet.timeOfArrival().toTimeInfo()),
-                Roll = orientation.roll(),
-                Pitch = orientation.pitch(),
-                Yaw = orientation.yaw(),
-                AccelerationX = acceleration.value(0),
-                AccelerationY = acceleration.value(1),
-                AccelerationZ = acceleration.value(2)
+                Data = data
             };
         }
 

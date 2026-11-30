@@ -1,6 +1,8 @@
 @page "/test"
+@using SeniorDesign.Components.Controls
+@using SeniorDesign.Controllers
+@using SeniorDesign.src.SensorCollection.XSens
 @using SeniorDesign.src.SensorProcessing
-@using SeniorDesign.src.SensorProcessing.XSens
 
 <h2>Test Area</h2>
 
@@ -22,14 +24,20 @@
 </div>
 <div class="row">
     <div class="col">
+        @foreach (var LivePlotCollection in sensorController.LivePlotCollections)
+        {
+            <LivePlotCollection @key="LivePlotCollection.CollectionID"></LivePlotCollection>
+        }
+    </div>
+</div>
+<div class="row">
+    <div class="col">
         <NumberBox></NumberBox>
     </div>
 </div>
 
 @code {
     private double velocity = 0.0;
-    private bool isConnected = false;
-
     private void DoImageProcessing()
     {
         using (VideoCapture capture = new(@"C:\Users\mitch\source\repos\SeniorDesign\DataAndDebug\videoplayback2.mp4"))
@@ -39,9 +47,17 @@
         }
     }
 
+    private bool isConnected = false;
     private async void DoSensorConnection()
     {
-        ISensorProcessor processor = XSensSensorProcessor.Instance;
+        ISensorProcessor processor = SensorProcessorFactory.GetSensorProcessor();
         isConnected = await processor.ConnectNearbySensorsAsync();
+    }
+
+    private SensorController sensorController = SensorController.Instance;
+    protected override async void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        await sensorController.Bind();
     }
 }

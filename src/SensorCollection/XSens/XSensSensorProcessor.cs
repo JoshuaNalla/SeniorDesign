@@ -7,26 +7,18 @@ namespace SeniorDesign.src.SensorProcessing.XSens
 {
     internal partial class XSensSensorProcessor : XsDotCallback, ISensorProcessor
     {
-        private static XSensSensorProcessor _instance;
-        private XsDotConnectionManager Manager { get; }
-        private List<XsDotDevice> ConnectedBluetoothSensors { get; }
+        public static ISensorProcessor Instance { get; } = new XSensSensorProcessor();
 
-        public Queue<SensorDataPacket> Packets { get; }
-
-        public static ISensorProcessor Instance
-        {
-            get { return _instance ??= new XSensSensorProcessor(); }
-        }
+        private readonly Lock Lock = new();
+        private XsDotConnectionManager Manager { get; } = new();
+        private List<XsDotDevice> ConnectedBluetoothSensors { get; } = [];
+        private Queue<XsDataPacket> Packets { get; } = [];
 
         #region [ constructor ]
 
         private XSensSensorProcessor()
         {
-            Manager = new XsDotConnectionManager();
             Manager.addXsDotCallbackHandler(this);
-
-            ConnectedBluetoothSensors = [];
-            Packets = [];
         }
 
         #endregion
@@ -40,90 +32,96 @@ namespace SeniorDesign.src.SensorProcessing.XSens
             Thread.Sleep(ISensorProcessor.CONNECTION_TIME);
             Manager.disableDeviceDetection();
 
-            //Connect to all detected sensors.
-            foreach (XsPortInfo sensor in DetectedBluetoothSensors)
+            lock (Lock)
             {
-                bool isConnected = false;
-                for (int attempt = 0; attempt < ISensorProcessor.CONNECTION_ATTEMPTS; attempt++)
+                //Connect to all detected sensors.
+                foreach (var sensor in DetectedBluetoothSensors)
                 {
-                    isConnected = Manager.openPort(sensor);
-                    if (isConnected) break;
-                    Thread.Sleep(200);
+                    bool isConnected = false;
+                    for (int attempt = 0; attempt < ISensorProcessor.CONNECTION_ATTEMPTS; attempt++)
+                    {
+                        isConnected = Manager.openPort(sensor);
+                        if (isConnected) break;
+                        Thread.Sleep(200);
+                    }
+                    if (!isConnected) continue;
+
+                    var device = Manager.device(sensor.deviceId());
+                    if (device == null) continue;
+
+                    ConnectedBluetoothSensors.Add(device);
                 }
-                if (!isConnected) continue;
 
-                XsDotDevice device = Manager.device(sensor.deviceId());
-                if (device == null) continue;
+                //Synchronize all sensors.
+                var root = ConnectedBluetoothSensors.FirstOrDefault();
+                foreach (var device in ConnectedBluetoothSensors.Skip(1))
+                {
+                    device.startSync(root!.bluetoothAddress());
+                }
 
-                ConnectedBluetoothSensors.Add(device);
+                return ConnectedBluetoothSensors.Any();
             }
-
-            //Synchronize all sensors.
-            XsDotDevice? root = ConnectedBluetoothSensors.FirstOrDefault();
-            foreach (XsDotDevice device in ConnectedBluetoothSensors.Skip(1))
-            {
-                device.startSync(root!.bluetoothAddress());
-            }
-
-            return ConnectedBluetoothSensors.Any();
         }
 
         public async Task<bool> BeginDataLivestreamAsync()
         {
-            bool result = true;
-            foreach (XsDotDevice device in ConnectedBluetoothSensors)
+            lock (Lock)
             {
-                result = result && device.startMeasurement(XsPayloadMode.HighFidelity);
+                bool result = true;
+                foreach (var device in ConnectedBluetoothSensors)
+                {
+                    result = result && device.startMeasurement(XsPayloadMode.HighFidelity);
+                }
+                return result;
             }
-            return result;
         }
 
         public async Task<bool> EndDataLivestreamAsync()
         {
-            bool result = true;
-            foreach (XsDotDevice device in ConnectedBluetoothSensors)
+            lock (Lock)
             {
-                result = result && device.stopMeasurement();
+                bool result = true;
+                foreach (XsDotDevice device in ConnectedBluetoothSensors)
+                {
+                    result = result && device.stopMeasurement();
+                }
+                return result;
             }
-            return result;
         }
 
         public async Task<bool> DisconnectSensorsAsync()
         {
-            //This not sure if there is actual disconnection logic but I couldn't find it so this works for now
-            bool result = true;
-            foreach (XsDotDevice device in ConnectedBluetoothSensors)
+            lock (Lock)
             {
-                result = result && device.powerOff();
+                //This not sure if there is actual disconnection logic but I couldn't find it so this works for now
+                bool result = true;
+                foreach (XsDotDevice device in ConnectedBluetoothSensors)
+                {
+                    result = result && device.powerOff();
+                }
+                ConnectedBluetoothSensors.Clear();
+                return result;
             }
-            ConnectedBluetoothSensors.Clear();
-            return result;
+        }
+
+        public SensorDataPacket? GetNextPacket()
+        {
+            lock (Lock)
+            {
+                try
+                {
+                    return XSensSensorUtils.TransmutePacket(Packets.Dequeue());
+                }
+                catch (InvalidOperationException e)
+                {
+                    return null;
+                }
+            }
         }
 
         #endregion
 
         #region [ button ]
-        private readonly Lock _buttonLock = new Lock();
-        public bool IsNewButton { get; private set; }
-        public int ButtonTimestamp
-        {
-            get
-            {
-                lock (_buttonLock)
-                {
-                    IsNewButton = false;
-                    return field;
-                }
-            }
-            private set
-            {
-                lock (_buttonLock)
-                {
-                    IsNewButton = true;
-                    field = value;
-                }
-            }
-        }
 
         /// <summary>
         /// Callback event for when a sensor button is clicked.
@@ -132,24 +130,29 @@ namespace SeniorDesign.src.SensorProcessing.XSens
         /// <param name="timestamp"></param>
         protected override void onButtonClicked(XsDotDevice dev, uint timestamp)
         {
-            Utils.ErrorIfNull(dev, timestamp);
-            ButtonTimestamp = (int)timestamp;
+            lock (Lock)
+            {
+                Utils.ErrorIfNull(dev, timestamp);
+            }
         }
+
         #endregion
 
         #region [ device state ]
 
         protected override void onDeviceStateChanged(XsDotDevice dev, XsDeviceState newState, XsDeviceState oldState)
         {
-            Utils.ErrorIfNull(dev, newState, oldState);
-            if (newState == XsDeviceState.XDS_Destructing)
-                ConnectedBluetoothSensors.Remove(dev);
+            lock (Lock)
+            {
+                Utils.ErrorIfNull(dev, newState, oldState);
+                if (newState == XsDeviceState.XDS_Destructing)
+                    ConnectedBluetoothSensors.Remove(dev);
+            }
         }
 
         #endregion
 
         #region [ packets ]
-        private readonly Lock _packetLock = new Lock();
 
         /// <summary>
         /// Callback event for when new live data is available from a sensor.
@@ -158,23 +161,29 @@ namespace SeniorDesign.src.SensorProcessing.XSens
         /// <param name="packet"></param>
         protected override void onLiveDataAvailable(XsDotDevice device, XsDataPacket packet)
         {
-            Utils.ErrorIfNull(device, packet);
-            lock (_packetLock)
+            lock (Lock)
             {
-                Packets.Enqueue(XSensSensorUtils.TransmutePacket(packet));
+                Utils.ErrorIfNull(device, packet);
+                Packets.Enqueue(packet);
             }
         }
+
         #endregion
 
         #region [ advertisement ]
+
         private List<XsPortInfo> DetectedBluetoothSensors { get; } = [];
 
         protected override void onAdvertisementFound(XsPortInfo portInfo)
         {
-            Utils.ErrorIfNull(portInfo);
-            if (portInfo.isBluetooth())
-                DetectedBluetoothSensors.Add(portInfo);
+            lock (Lock)
+            {
+                Utils.ErrorIfNull(portInfo);
+                if (portInfo.isBluetooth())
+                    DetectedBluetoothSensors.Add(portInfo);
+            }
         }
+
         #endregion
     }
 }

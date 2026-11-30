@@ -5,12 +5,11 @@ using System.Text;
 
 namespace SeniorDesign.src.SensorProcessing;
 
-internal interface ISensorProcessor : IDisposable 
+internal interface ISensorProcessor : IDisposable
 {
-    public static readonly int CONNECTION_TIME = 20000;
+    public static readonly int CONNECTION_TIME = 10000;
     public static readonly int CONNECTION_ATTEMPTS = 3;
     public static abstract ISensorProcessor Instance { get; }
-    public abstract Queue<SensorDataPacket> Packets { get; }
 
     /// <summary>
     /// Connect to all sensors within bluetooth range.
@@ -35,4 +34,11 @@ internal interface ISensorProcessor : IDisposable
     /// </summary>
     /// <returns></returns>
     public Task<bool> DisconnectSensorsAsync();
+
+
+    /// <summary>
+    /// Get the next data packet from the sensors or null if none is available.
+    /// </summary>
+    /// <returns></returns>
+    public SensorDataPacket? GetNextPacket();
 }

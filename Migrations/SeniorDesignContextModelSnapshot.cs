@@ -243,7 +243,7 @@ namespace SeniorDesign.Migrations
                     b.HasOne("SeniorDesign.ORM.SettingsData", "Settings")
                         .WithMany()
                         .HasForeignKey("Settings_ID")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Settings");
@@ -271,7 +271,7 @@ namespace SeniorDesign.Migrations
                     b.HasOne("SeniorDesign.ORM.ThresholdData", "Threshold")
                         .WithMany()
                         .HasForeignKey("Threshold_ID")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Player");

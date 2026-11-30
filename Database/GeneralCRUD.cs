@@ -59,8 +59,18 @@ public class Repository<T> where T : class
         if (existingEntity == null)
             return false;
 
-        context.Entry(existingEntity)
-            .CurrentValues.SetValues(entity);
+        var entry = context.Entry(existingEntity);
+        foreach (var property in entry.Properties)
+        {
+            if (property.Metadata.IsPrimaryKey())
+                continue;
+
+            var clrProperty = property.Metadata.PropertyInfo;
+            if (clrProperty == null)
+                continue;
+
+            property.CurrentValue = clrProperty.GetValue(entity);
+        }
 
         await context.SaveChangesAsync();
 

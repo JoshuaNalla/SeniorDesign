@@ -34,6 +34,21 @@ public class SeniorDesignContext : DbContext
     {
         options.UseSqlite($"Data Source={DbPath}");
     }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PlayerData>()
+            .HasOne(p => p.Settings)
+            .WithMany()
+            .HasForeignKey(p => p.Settings_ID)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<SessionData>()
+            .HasOne(s => s.Threshold)
+            .WithMany()
+            .HasForeignKey(s => s.Threshold_ID)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
 }
 
 

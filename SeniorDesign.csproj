@@ -1,9 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
 
 	<PropertyGroup>
-		<TargetFrameworks>net10.0-android</TargetFrameworks>
-		<TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
-		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+		<TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
 
 		<OutputType>Exe</OutputType>
 		<RootNamespace>SeniorDesign</RootNamespace>
@@ -50,6 +48,13 @@
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
+	<!-- Tests live in their own project; keep the app from compiling them. -->
+	<ItemGroup>
+      <Compile Remove="Tests\**" />
+      <Content Remove="Tests\**" />
+      <None Remove="Tests\**" />
+	</ItemGroup>
+
 	<ItemGroup>
       <Content Include="README.md" />
     </ItemGroup>
@@ -59,6 +64,16 @@
         <PackageReference Include="Emgu.CV" Version="5.0.0.6584" />
         <PackageReference Include="Emgu.CV.runtime.windows" Version="5.0.0.6584" />
         <PackageReference Include="Microsoft.Data.SQLite" Version="10.0.14" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
+          <PrivateAssets>all</PrivateAssets>
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.0">
+          <PrivateAssets>all</PrivateAssets>
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
         <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.120" />
         <PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="10.0.120" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="10.0.120" />
@@ -76,7 +91,6 @@
     <ItemGroup>
       <Folder Include="DataAndDebug\Photos\" />
       <Folder Include="src\Data API\" />
-      <Folder Include="src\VideoCollection\" />
 	</ItemGroup>
 
 </Project>

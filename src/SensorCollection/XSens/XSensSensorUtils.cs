@@ -17,9 +17,9 @@ namespace SeniorDesign.src.SensorCollection.XSens
                 data.Add("Pitch", orientation.pitch());
                 data.Add("Yaw", orientation.yaw());
 
-                //data.Add("AccelerationX", acceleration.value(0));
-                //data.Add("AccelerationY", acceleration.value(1));
-                //data.Add("AccelerationZ", acceleration.value(2));
+                data.Add("AccelerationX", acceleration.value(0));
+                data.Add("AccelerationY", acceleration.value(1));
+                data.Add("AccelerationZ", acceleration.value(2));
 
                 return new SensorDataPacket
                 {

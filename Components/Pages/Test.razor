@@ -1,5 +1,5 @@
 @page "/test"
-@using SeniorDesign.Components.Controls
+@using SeniorDesign.Components.Controls.Display
 @using SeniorDesign.Controllers
 @using SeniorDesign.src.SensorCollection.XSens
 @using SeniorDesign.src.SensorProcessing
@@ -24,9 +24,11 @@
 </div>
 <div class="row">
     <div class="col">
-        @foreach (var LivePlotCollection in sensorController.LivePlotCollections)
+        @foreach (var livePlotGroup in sensorController.LivePlotGroups.Values)
         {
-            <LivePlotCollection @key="LivePlotCollection.CollectionID"></LivePlotCollection>
+            foreach (var livePlot in livePlotGroup.Values) {
+                <LivePlot @ref="livePlot.Plot"></LivePlot>
+            }
         }
     </div>
 </div>
@@ -52,6 +54,7 @@
     {
         ISensorProcessor processor = SensorProcessorFactory.GetSensorProcessor();
         isConnected = await processor.ConnectNearbySensorsAsync();
+        await processor.BeginDataLivestreamAsync();
     }
 
     private SensorController sensorController = SensorController.Instance;

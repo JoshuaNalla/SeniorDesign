@@ -17,13 +17,17 @@ namespace SeniorDesign.src.SensorCollection.XSens
             data.Add("Roll", orientation.roll());
             data.Add("Pitch", orientation.pitch());
             data.Add("Yaw", orientation.yaw());
-            data.Add("AccelerationX", acceleration.value(0));
-            data.Add("AccelerationY", acceleration.value(1));
-            data.Add("AccelerationZ", acceleration.value(2));
+
+            //Getting values from the Movella vectors fails here. Not sure how to fix.
+            //data.Add("AccelerationX", acceleration.value(0));
+            //data.Add("AccelerationY", acceleration.value(1));
+            //data.Add("AccelerationZ", acceleration.value(2));
+
+            var buh = packet.deviceId()?.toDeviceTypeString().toString();
 
             return new SensorDataPacket
             {
-                SensorID = packet.deviceId()?.ToString() ?? string.Empty,
+                SensorID = packet.deviceId()?.toDeviceTypeString().toString() ?? string.Empty,
                 SampleTime = XSensSensorUtils.DateTimeFromSensorTime(packet.estimatedTimeOfSampling().toTimeInfo()),
                 ArrivalTime = XSensSensorUtils.DateTimeFromSensorTime(packet.timeOfArrival().toTimeInfo()),
                 Data = data

@@ -1,7 +1,6 @@
 ﻿using MovellaDotPcSdk;
 using SeniorDesign.src.SensorCollection;
 using SeniorDesign.src.SensorCollection.XSens;
-using System.Diagnostics;
 
 namespace SeniorDesign.src.SensorProcessing.XSens
 {

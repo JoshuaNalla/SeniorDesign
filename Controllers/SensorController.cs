@@ -1,4 +1,5 @@
-﻿using SeniorDesign.Components.Controls;
+﻿using SeniorDesign.Components.Controls.Display;
+using SeniorDesign.Components.Controls.ViewModels;
 using SeniorDesign.src.SensorCollection;
 using SeniorDesign.src.SensorCollection.XSens;
 using SeniorDesign.src.SensorProcessing;
@@ -8,11 +9,15 @@ namespace SeniorDesign.Controllers
     public class SensorController
     {
         public static SensorController Instance { get; } = new();
-        public List<LivePlotCollection> LivePlotCollections = [];
+        public Dictionary<string, Dictionary<string, LivePlotViewModel>> LivePlotGroups = [];
 
         private ISensorProcessor SensorProcessor { get; set; } = SensorProcessorFactory.GetSensorProcessor();
         private PeriodicTimer Timer { get; set; } = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
 
+        /// <summary>
+        /// Starts sensor data refreshing.
+        /// </summary>
+        /// <returns></returns>
         public async Task Bind()
         {
             while (await Timer.WaitForNextTickAsync())
@@ -21,41 +26,76 @@ namespace SeniorDesign.Controllers
             }
         }
 
+        /// <summary>
+        /// Method called by timer to add all new values and refreshing the plots.
+        /// </summary>
+        /// <returns></returns>
         private async Task Update()
         {
             AddNewValues();
             Refresh();
         }
 
+        /// <summary>
+        /// Collects all new sensor packets, adds new collections if needed, and adds data to plot collections.
+        /// </summary>
         private void AddNewValues()
         {
-            SensorDataPacket? packet;
+            List<SensorDataPacket> packets = GetDataPackets();
+            foreach (var packet in packets)
+            {
+                //If there is not a group with this SensorID, create a new one.
+                if (!LivePlotGroups.TryGetValue(packet.SensorID, out Dictionary<string, LivePlotViewModel> livePlotGroup))
+                {
+                    BindPlotGroup(packet.SensorID, packet.Data.Keys.ToList());
+                    livePlotGroup = LivePlotGroups[packet.SensorID];
+                }
+
+                //Add the data.
+                foreach (var point in packet.Data)
+                    livePlotGroup[point.Key].Plot?.AddValue(point.Value);
+            }
+        }
+
+        /// <summary>
+        /// Gets a list of all incoming sensor data packets.
+        /// </summary>
+        /// <returns></returns>
+        private List<SensorDataPacket> GetDataPackets()
+        {
+            List<SensorDataPacket> packets = [];
             while (true)
             {
-                packet = SensorProcessor.GetNextPacket();
+                SensorDataPacket? packet = SensorProcessor.GetNextPacket();
                 if (packet == null) break;
-                if (!LivePlotCollections.Where(x => x.CollectionID != packet.SensorID).Any())
-                    BindPlotCollection(packet.SensorID, packet.Data.Keys.ToList());
-
-                LivePlotCollection plotCollection = LivePlotCollections.Where(x => x.CollectionID == packet.SensorID).Single();
-                foreach (var point in packet.Data)
-                {
-                    plotCollection.AddValue(point.Key, point.Value);
-                }
+                packets.Add(packet);
             }
+            return packets;
         }
 
-        private void BindPlotCollection(string dataId, List<string> dataFields)
+        /// <summary>
+        /// Creates a new collection for live plots.
+        /// </summary>
+        /// <param name="dataId"></param>
+        /// <param name="dataFields"></param>
+        private void BindPlotGroup(string dataId, List<string> dataFields)
         {
-            LivePlotCollections.Add(new LivePlotCollection(dataId, dataFields));
+            Dictionary<string, LivePlotViewModel> livePlotGroup = [];
+            foreach (var field in dataFields)
+            {
+                livePlotGroup.Add(field, new LivePlotViewModel(field));
+            }
+            LivePlotGroups.Add(dataId, livePlotGroup);
         }
 
+        /// <summary>
+        /// Refreshes all live plots.
+        /// </summary>
         public void Refresh()
         {
-            foreach (var livePlotCollection in LivePlotCollections)
-            {
-                livePlotCollection.Refresh();
-            }
+            foreach (var LivePlotCollection in LivePlotGroups.Values)
+                foreach (var LivePlot in LivePlotCollection.Values)
+                    LivePlot.Plot?.Refresh();
         }
     }
 }

@@ -8,7 +8,7 @@
     public string DataID { get; set; }
     public string PlotName { get; set; }
 
-    private BlazorPlot BlazorPlot { get; set; } = new BlazorPlot();
+    private BlazorPlot BlazorPlot { get; set; }
     private DataStreamer Streamer { get; set; }
 
     public LivePlot(string DataID)

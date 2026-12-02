@@ -3,6 +3,7 @@
 @using SeniorDesign.Controllers
 @using SeniorDesign.src.SensorCollection.XSens
 @using SeniorDesign.src.SensorProcessing
+@implements IDisposable
 
 <h2>Test Area</h2>
 
@@ -28,7 +29,7 @@
         {
             foreach (var livePlot in livePlotGroup.Values)
             {
-                <LivePlot ViewModel="@livePlot" @ref="livePlot.Plot"></LivePlot>
+                <LivePlot @key="livePlot" ViewModel="@livePlot" @ref="livePlot.Plot"></LivePlot>
             }
         }
     </div>
@@ -41,7 +42,7 @@
 
 @code {
     private double velocity = 0.0;
-    private void DoImageProcessing()
+    private async Task DoImageProcessing()
     {
         using (VideoCapture capture = new(@"C:\Users\mitch\source\repos\SeniorDesign\DataAndDebug\videoplayback2.mp4"))
         {
@@ -65,10 +66,15 @@
     }
 
     private SensorController sensorController = SensorController.Instance;
-    protected override async void OnAfterRender(bool firstRender)
+    protected override void OnAfterRender(bool firstRender)
     {
         if (!firstRender) return;
 
         sensorController.Init(Refresh);
+    }
+
+    public void Dispose()
+    {
+        sensorController.Release(Refresh);
     }
 }

@@ -2,18 +2,19 @@
 using SeniorDesign.src.SensorCollection;
 using SeniorDesign.src.SensorCollection.XSens;
 using SeniorDesign.src.SensorProcessing;
+using System.Collections.Concurrent;
 
 namespace SeniorDesign.Controllers
 {
     public class SensorController
     {
         public static SensorController Instance { get; } = new();
-        public Dictionary<string, Dictionary<string, LivePlotViewModel>> LivePlotGroups = [];
+        public ConcurrentDictionary<string, Dictionary<string, LivePlotViewModel>> LivePlotGroups = new();
 
         private ISensorProcessor SensorProcessor { get; set; } = SensorProcessorFactory.GetSensorProcessor();
         private PeriodicTimer Timer { get; set; } = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
         private Action PageRefresh { get; set; }
-
+        private int isBound = 0;
         /// <summary>
         /// Initializes the controller.
         /// </summary>
@@ -21,18 +22,37 @@ namespace SeniorDesign.Controllers
         /// <returns></returns>
         public void Init(Action PageRefresh)
         {
+            this.PageRefresh -= PageRefresh;
             this.PageRefresh += PageRefresh;
         }
 
         /// <summary>
-        /// Starts sensor data refreshing.
+        /// Unregisters a page refresh callback (call when the page is disposed).
         /// </summary>
-        /// <returns></returns>
+        /// <param name="PageRefresh"></param>
+        public void Release(Action PageRefresh)
+        {
+            this.PageRefresh -= PageRefresh;
+        }
+
+        /// <summary>
+        /// Starts sensor data refreshing. Only one refresh loop runs at a time.
+        /// </summary>
         public async Task Bind()
         {
-            while (await Timer.WaitForNextTickAsync())
+           if (Interlocked.Exchange(ref isBound, 1) == 1) return;
+
+            try
             {
                 await Update();
+                while (await Timer.WaitForNextTickAsync())
+                {
+                    await Update();
+                }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref isBound, 0);
             }
         }
 
@@ -97,7 +117,7 @@ namespace SeniorDesign.Controllers
             {
                 livePlotGroup.Add(field, new LivePlotViewModel(field));
             }
-            LivePlotGroups.Add(dataId, livePlotGroup);
+            LivePlotGroups.TryAdd(dataId, livePlotGroup);
         }
 
         /// <summary>

@@ -6,8 +6,8 @@
 <BlazorPlot @ref="BlazorPlot" />
 
 @code {
+    [Parameter, EditorRequired]
     public LivePlotViewModel ViewModel { get; set; }
-
     private BlazorPlot BlazorPlot { get; set; }
     private DataStreamer Streamer { get; set; }
 

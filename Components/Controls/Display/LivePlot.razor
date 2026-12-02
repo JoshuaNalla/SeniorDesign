@@ -1,32 +1,133 @@
-﻿@using ScottPlot.Blazor
-@using ScottPlot.Plottables
+﻿@using BlazorExpress.ChartJS
 @using SeniorDesign.Components.Controls.ViewModels
 
 <h2>@ViewModel.PlotName</h2>
-<BlazorPlot @ref="BlazorPlot" />
+<LineChart @ref="lineChart" Width="600" Height="250" />
 
 @code {
     [Parameter, EditorRequired]
-    public LivePlotViewModel ViewModel { get; set; }
-    private BlazorPlot BlazorPlot { get; set; }
-    private DataStreamer Streamer { get; set; }
+    public LivePlotViewModel ViewModel { get; set; } = default!;
 
-    protected override void OnAfterRender(bool firstRender)
+    private const int MaxPoints = 200;
+
+    private LineChart lineChart = default!;
+    private BlazorExpress.ChartJS.ChartData chartData = default!;
+    private LineChartOptions lineChartOptions = default!;
+    private LineChartDataset dataset = default!;
+
+    private readonly Lock dataLock = new();
+    private readonly Queue<double?> values = new();
+    private readonly Queue<string> labels = new();
+    private long sampleIndex = 0;
+    private bool isInitialized = false;
+    private int isRefreshing = 0;
+    private int refreshLogCount = 0;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        Streamer = BlazorPlot.Plot.Add.DataStreamer(1000);
-        Streamer.ViewScrollLeft();
 
-        Refresh();
+        try
+        {
+            CrashLog.Write("LivePlot.OnAfterRenderAsync", $"Initializing LineChart for {ViewModel?.PlotName}");
+
+            dataset = new LineChartDataset
+            {
+                Label = ViewModel?.PlotName ?? "Data",
+                Data = new List<double?>(),
+                BorderWidth = 2,
+                PointRadius = new List<double> { 0 },
+            };
+
+            chartData = new BlazorExpress.ChartJS.ChartData
+            {
+                Labels = new List<string>(),
+                Datasets = new List<IChartDataset> { dataset }
+            };
+
+            lineChartOptions = new LineChartOptions
+            {
+                Responsive = true,
+                Interaction = new Interaction { Mode = InteractionMode.Index },
+            };
+
+            await lineChart.InitializeAsync(chartData, lineChartOptions);
+            isInitialized = true;
+            CrashLog.Write("LivePlot.OnAfterRenderAsync", $"Initialized LineChart for {ViewModel?.PlotName}");
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error($"LivePlot.OnAfterRenderAsync({ViewModel?.PlotName})", ex);
+            throw;
+        }
     }
 
     public void Refresh()
     {
-        BlazorPlot?.Refresh();
+        try
+        {
+            if (!isInitialized) return;
+            if (Interlocked.Exchange(ref isRefreshing, 1) == 1) return;
+
+            _ = InvokeAsync(RefreshInternalAsync);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error($"LivePlot.Refresh({ViewModel?.PlotName})", ex);
+        }
+    }
+
+    private async Task RefreshInternalAsync()
+    {
+        try
+        {
+            List<string> labelSnapshot;
+            List<double?> valueSnapshot;
+
+            lock (dataLock)
+            {
+                labelSnapshot = [.. labels];
+                valueSnapshot = [.. values];
+            }
+
+            chartData.Labels = labelSnapshot;
+            dataset.Data = valueSnapshot;
+
+            int count = Interlocked.Increment(ref refreshLogCount);
+            if (count <= 3)
+                CrashLog.Write("LivePlot.RefreshInternal", $"UpdateAsync #{count} for {ViewModel?.PlotName} ({valueSnapshot.Count} pts)");
+
+            await lineChart.UpdateAsync(chartData, lineChartOptions);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error($"LivePlot.RefreshInternal({ViewModel?.PlotName})", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref isRefreshing, 0);
+        }
     }
 
     public void AddValue(double value)
     {
-        Streamer?.Add(value);
+        try
+        {
+            lock (dataLock)
+            {
+                if (values.Count >= MaxPoints)
+                {
+                    values.Dequeue();
+                    labels.Dequeue();
+                }
+
+                values.Enqueue(value);
+                labels.Enqueue((++sampleIndex).ToString());
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error($"LivePlot.AddValue({ViewModel?.PlotName})", ex);
+        }
     }
 }

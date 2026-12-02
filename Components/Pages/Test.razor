@@ -6,6 +6,7 @@
 @implements IDisposable
 
 <h2>Test Area</h2>
+<p class="text-muted small">Diagnostic log: <code>@CrashLog.LogPath</code></p>
 
 <div class="row">
     <div class="col">
@@ -20,18 +21,29 @@
         <button class="btn btn-primary" @onclick="DoSensorConnection">Do Sensor Connection</button>
     </div>
     <div class="col">
-        <span>Connected: @((isConnected ? "" : "Not ") + "Connected")</span>
+        <span>Connected: @((isConnected ? $"Connected ({connectedCount})" : connectedCount > 0 ? $"Connecting... ({connectedCount})" : "Not Connected"))</span>
     </div>
 </div>
 <div class="row">
     <div class="col">
-        @foreach (var livePlotGroup in sensorController.LivePlotGroups.Values)
+        @if (!string.IsNullOrEmpty(errorMessage))
         {
-            foreach (var livePlot in livePlotGroup.Values)
-            {
-                <LivePlot @key="livePlot" ViewModel="@livePlot" @ref="livePlot.Plot"></LivePlot>
-            }
+            <pre class="alert alert-danger">@errorMessage</pre>
         }
+        <ErrorBoundary>
+            <ChildContent>
+                @foreach (var livePlotGroup in sensorController.LivePlotGroups.Values)
+                {
+                    foreach (var livePlot in livePlotGroup.Values)
+                    {
+                        <LivePlot @key="livePlot" ViewModel="@livePlot" @ref="livePlot.Plot"></LivePlot>
+                    }
+                }
+            </ChildContent>
+            <ErrorContent Context="ex">
+                <pre class="alert alert-danger">@ex.ToString()</pre>
+            </ErrorContent>
+        </ErrorBoundary>
     </div>
 </div>
 <div class="row">
@@ -52,17 +64,58 @@
     }
 
     private bool isConnected = false;
-    private async void DoSensorConnection()
+    private int connectedCount = 0;
+    private string? errorMessage;
+    private ISensorProcessor? sensorProcessor;
+
+    private async Task DoSensorConnection()
     {
-        ISensorProcessor processor = SensorProcessorFactory.GetSensorProcessor();
-        isConnected = await processor.ConnectNearbySensorsAsync();
-        await processor.BeginDataLivestreamAsync();
-        await sensorController.Bind();
+        CrashLog.Write("Test.DoSensorConnection", "Button clicked");
+        errorMessage = null;
+        connectedCount = 0;
+        isConnected = false;
+        try
+        {
+            var processor = SensorProcessorFactory.GetSensorProcessor();
+            CrashLog.Write("Test.DoSensorConnection", "Calling ConnectNearbySensorsAsync");
+            isConnected = await processor.ConnectNearbySensorsAsync();
+            CrashLog.Write("Test.DoSensorConnection", $"ConnectNearbySensorsAsync returned {isConnected}");
+            bool started = await processor.BeginDataLivestreamAsync();
+            CrashLog.Write("Test.DoSensorConnection", $"BeginDataLivestreamAsync returned {started}");
+            await sensorController.Bind();
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Test.DoSensorConnection", ex);
+            errorMessage = ex.ToString();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OnSensorConnected(string key)
+    {
+        try
+        {
+            CrashLog.Write("Test.OnSensorConnected", $"Sensor connected: {key}");
+            connectedCount++;
+            _ = InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Test.OnSensorConnected", ex);
+        }
     }
 
     private void Refresh()
     {
-        InvokeAsync(StateHasChanged);
+        try
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Test.Refresh", ex);
+        }
     }
 
     private SensorController sensorController = SensorController.Instance;
@@ -70,11 +123,32 @@
     {
         if (!firstRender) return;
 
-        sensorController.Init(Refresh);
+        try
+        {
+            CrashLog.Write("Test.OnAfterRender", "firstRender");
+            sensorProcessor = SensorProcessorFactory.GetSensorProcessor();
+            sensorProcessor.SensorConnected += OnSensorConnected;
+            sensorController.Init(Refresh);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Test.OnAfterRender", ex);
+            errorMessage = ex.ToString();
+        }
     }
 
     public void Dispose()
     {
-        sensorController.Release(Refresh);
+        try
+        {
+            CrashLog.Write("Test.Dispose", "Disposing Test page");
+            if (sensorProcessor != null)
+                sensorProcessor.SensorConnected -= OnSensorConnected;
+            sensorController.Release(Refresh);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Test.Dispose", ex);
+        }
     }
 }

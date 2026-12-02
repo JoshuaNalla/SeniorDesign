@@ -9,6 +9,8 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        CrashLog.Init();
+        CrashLog.Write("MauiProgram", "CreateMauiApp start");
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()

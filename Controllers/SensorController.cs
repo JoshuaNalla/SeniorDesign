@@ -15,33 +15,29 @@ namespace SeniorDesign.Controllers
         private PeriodicTimer Timer { get; set; } = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
         private Action PageRefresh { get; set; }
         private int isBound = 0;
-        /// <summary>
-        /// Initializes the controller.
-        /// </summary>
-        /// <param name="PageRefresh"></param>
-        /// <returns></returns>
+
         public void Init(Action PageRefresh)
         {
+            CrashLog.Write("SensorController.Init", "Registering PageRefresh");
             this.PageRefresh -= PageRefresh;
             this.PageRefresh += PageRefresh;
         }
 
-        /// <summary>
-        /// Unregisters a page refresh callback (call when the page is disposed).
-        /// </summary>
-        /// <param name="PageRefresh"></param>
         public void Release(Action PageRefresh)
         {
+            CrashLog.Write("SensorController.Release", "Unregistering PageRefresh");
             this.PageRefresh -= PageRefresh;
         }
 
-        /// <summary>
-        /// Starts sensor data refreshing. Only one refresh loop runs at a time.
-        /// </summary>
         public async Task Bind()
         {
-           if (Interlocked.Exchange(ref isBound, 1) == 1) return;
+            if (Interlocked.Exchange(ref isBound, 1) == 1)
+            {
+                CrashLog.Write("SensorController.Bind", "Already bound; skipping duplicate Bind()");
+                return;
+            }
 
+            CrashLog.Write("SensorController.Bind", "Bind loop starting");
             try
             {
                 await Update();
@@ -50,85 +46,110 @@ namespace SeniorDesign.Controllers
                     await Update();
                 }
             }
+            catch (Exception ex)
+            {
+                CrashLog.Error("SensorController.Bind", ex);
+                throw;
+            }
             finally
             {
+                CrashLog.Write("SensorController.Bind", "Bind loop exited");
                 Interlocked.Exchange(ref isBound, 0);
             }
         }
 
-        /// <summary>
-        /// Method called by timer to add all new values and refreshing the plots.
-        /// </summary>
-        /// <returns></returns>
         private async Task Update()
         {
-            AddNewValues();
-            Refresh();
-        }
-
-        /// <summary>
-        /// Collects all new sensor packets, adds new collections if needed, and adds data to plot collections.
-        /// </summary>
-        private void AddNewValues()
-        {
-            List<SensorDataPacket> packets = GetDataPackets();
-            foreach (var packet in packets)
+            try
             {
-                //If there is not a group with this SensorID, create a new one.
-                if (!LivePlotGroups.TryGetValue(packet.SensorID, out Dictionary<string, LivePlotViewModel> livePlotGroup))
-                {
-                    BindPlotGroup(packet.SensorID, packet.Data.Keys.ToList());
-                    livePlotGroup = LivePlotGroups[packet.SensorID];
-                }
-
-                PageRefresh?.Invoke();
-
-                //Add the data.
-                foreach (var point in packet.Data)
-                    livePlotGroup[point.Key].Plot?.AddValue(point.Value);
+                AddNewValues();
+                Refresh();
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Error("SensorController.Update", ex);
+                throw;
             }
         }
 
-        /// <summary>
-        /// Gets a list of all incoming sensor data packets.
-        /// </summary>
-        /// <returns></returns>
+        private void AddNewValues()
+        {
+            try
+            {
+                List<SensorDataPacket> packets = GetDataPackets();
+                foreach (var packet in packets)
+                {
+                    if (!LivePlotGroups.TryGetValue(packet.SensorID, out Dictionary<string, LivePlotViewModel>? livePlotGroup))
+                    {
+                        CrashLog.Write("SensorController.AddNewValues", $"Binding new plot group for SensorID={packet.SensorID}");
+                        BindPlotGroup(packet.SensorID, packet.Data.Keys.ToList());
+                        livePlotGroup = LivePlotGroups[packet.SensorID];
+                    }
+
+                    PageRefresh?.Invoke();
+
+                    foreach (var point in packet.Data)
+                        livePlotGroup[point.Key].Plot?.AddValue(point.Value);
+                }
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Error("SensorController.AddNewValues", ex);
+                throw;
+            }
+        }
+
         private List<SensorDataPacket> GetDataPackets()
         {
             List<SensorDataPacket> packets = [];
-            while (true)
+            try
             {
-                SensorDataPacket? packet = SensorProcessor.GetNextPacket();
-                if (packet == null) break;
-                packets.Add(packet);
+                while (true)
+                {
+                    SensorDataPacket? packet = SensorProcessor.GetNextPacket();
+                    if (packet == null) break;
+                    packets.Add(packet);
+                }
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Error("SensorController.GetDataPackets", ex);
+                throw;
             }
             return packets;
         }
 
-        /// <summary>
-        /// Creates a new collection for live plots.
-        /// </summary>
-        /// <param name="dataId"></param>
-        /// <param name="dataFields"></param>
         private void BindPlotGroup(string dataId, List<string> dataFields)
         {
-            Dictionary<string, LivePlotViewModel> livePlotGroup = [];
-            foreach (var field in dataFields)
+            try
             {
-                livePlotGroup.Add(field, new LivePlotViewModel(field));
+                Dictionary<string, LivePlotViewModel> livePlotGroup = [];
+                foreach (var field in dataFields)
+                {
+                    livePlotGroup.Add(field, new LivePlotViewModel(field));
+                }
+                LivePlotGroups.TryAdd(dataId, livePlotGroup);
             }
-            LivePlotGroups.TryAdd(dataId, livePlotGroup);
+            catch (Exception ex)
+            {
+                CrashLog.Error("SensorController.BindPlotGroup", ex);
+                throw;
+            }
         }
 
-        /// <summary>
-        /// Refreshes all live plots.
-        /// </summary>
         public void Refresh()
         {
-            foreach (var LivePlotCollection in LivePlotGroups.Values)
-                foreach (var LivePlot in LivePlotCollection.Values)
-                    LivePlot.Plot?.Refresh();
-            //PageRefresh?.Invoke();
+            try
+            {
+                foreach (var LivePlotCollection in LivePlotGroups.Values)
+                    foreach (var LivePlot in LivePlotCollection.Values)
+                        LivePlot.Plot?.Refresh();
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Error("SensorController.Refresh", ex);
+                throw;
+            }
         }
     }
 }

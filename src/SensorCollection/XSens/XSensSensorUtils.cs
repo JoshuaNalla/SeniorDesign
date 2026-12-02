@@ -6,42 +6,61 @@ namespace SeniorDesign.src.SensorCollection.XSens
     {
         public static SensorDataPacket TransmutePacket(XsDataPacket? packet)
         {
-            XsEuler? orientation = packet?.orientationEuler();
-            XsVector? acceleration = packet?.freeAcceleration();
-            Utils.ErrorIfNull(packet, orientation, acceleration);
-
-            Dictionary<string, double> data = [];
-            data.Add("Roll", orientation.roll());
-            data.Add("Pitch", orientation.pitch());
-            data.Add("Yaw", orientation.yaw());
-
-            //data.Add("AccelerationX", acceleration.value(0));
-            //data.Add("AccelerationY", acceleration.value(1));
-            //data.Add("AccelerationZ", acceleration.value(2));
-
-            return new SensorDataPacket
+            try
             {
-                SensorID = packet.deviceId()?.toDeviceTypeString().toString() ?? string.Empty,
-                SampleTime = XSensSensorUtils.DateTimeFromSensorTime(packet.estimatedTimeOfSampling().toTimeInfo()),
-                ArrivalTime = XSensSensorUtils.DateTimeFromSensorTime(packet.timeOfArrival().toTimeInfo()),
-                Data = data
-            };
+                XsEuler? orientation = packet?.orientationEuler();
+                XsVector? acceleration = packet?.freeAcceleration();
+                Utils.ErrorIfNull(packet, orientation, acceleration);
+
+                Dictionary<string, double> data = [];
+                data.Add("Roll", orientation.roll());
+                data.Add("Pitch", orientation.pitch());
+                data.Add("Yaw", orientation.yaw());
+
+                //data.Add("AccelerationX", acceleration.value(0));
+                //data.Add("AccelerationY", acceleration.value(1));
+                //data.Add("AccelerationZ", acceleration.value(2));
+
+                return new SensorDataPacket
+                {
+                    SensorID = packet.deviceId()?.toInt().ToString("X") ?? string.Empty,
+                    SampleTime = XSensSensorUtils.DateTimeFromSensorTime(packet.estimatedTimeOfSampling().toTimeInfo()),
+                    ArrivalTime = XSensSensorUtils.DateTimeFromSensorTime(packet.timeOfArrival().toTimeInfo()),
+                    Data = data
+                };
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Error("XSensSensorUtils.TransmutePacket", ex);
+                throw;
+            }
         }
 
         private static DateTime DateTimeFromSensorTime(XsTimeInfo timeinfo)
         {
-            DateTime time = new DateTime(
-                year: timeinfo.m_year,
-                month: timeinfo.m_month,
-                day: timeinfo.m_day,
-                hour: timeinfo.m_hour,
-                minute: timeinfo.m_minute,
-                second: timeinfo.m_second,
-                kind: DateTimeKind.Utc
-                );
+            try
+            {
+                if (timeinfo.m_year < 1 || timeinfo.m_month < 1 || timeinfo.m_month > 12 || timeinfo.m_day < 1 || timeinfo.m_day > 31)
+                    return DateTime.UtcNow;
 
-            long ticks = timeinfo.m_nano / 100;
-            return time.AddTicks(ticks);
+                DateTime time = new DateTime(
+                    year: timeinfo.m_year,
+                    month: timeinfo.m_month,
+                    day: timeinfo.m_day,
+                    hour: timeinfo.m_hour,
+                    minute: timeinfo.m_minute,
+                    second: timeinfo.m_second,
+                    kind: DateTimeKind.Utc
+                    );
+
+                long ticks = timeinfo.m_nano / 100;
+                return time.AddTicks(ticks);
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Error("XSensSensorUtils.DateTimeFromSensorTime", ex);
+                return DateTime.UtcNow;
+            }
         }
     }
 }

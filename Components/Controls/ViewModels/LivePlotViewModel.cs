@@ -1,7 +1,4 @@
 ﻿using SeniorDesign.Components.Controls.Display;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace SeniorDesign.Components.Controls.ViewModels
 {

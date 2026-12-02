@@ -1,5 +1,4 @@
-﻿using SeniorDesign.Components.Controls.Display;
-using SeniorDesign.Components.Controls.ViewModels;
+﻿using SeniorDesign.Components.Controls.ViewModels;
 using SeniorDesign.src.SensorCollection;
 using SeniorDesign.src.SensorCollection.XSens;
 using SeniorDesign.src.SensorProcessing;
@@ -13,6 +12,17 @@ namespace SeniorDesign.Controllers
 
         private ISensorProcessor SensorProcessor { get; set; } = SensorProcessorFactory.GetSensorProcessor();
         private PeriodicTimer Timer { get; set; } = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+        private Action PageRefresh { get; set; }
+
+        /// <summary>
+        /// Initializes the controller.
+        /// </summary>
+        /// <param name="PageRefresh"></param>
+        /// <returns></returns>
+        public void Init(Action PageRefresh)
+        {
+            this.PageRefresh += PageRefresh;
+        }
 
         /// <summary>
         /// Starts sensor data refreshing.
@@ -50,6 +60,8 @@ namespace SeniorDesign.Controllers
                     BindPlotGroup(packet.SensorID, packet.Data.Keys.ToList());
                     livePlotGroup = LivePlotGroups[packet.SensorID];
                 }
+
+                PageRefresh?.Invoke();
 
                 //Add the data.
                 foreach (var point in packet.Data)
@@ -96,6 +108,7 @@ namespace SeniorDesign.Controllers
             foreach (var LivePlotCollection in LivePlotGroups.Values)
                 foreach (var LivePlot in LivePlotCollection.Values)
                     LivePlot.Plot?.Refresh();
+            //PageRefresh?.Invoke();
         }
     }
 }

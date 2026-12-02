@@ -1,32 +1,32 @@
 ﻿@using ScottPlot.Blazor
 @using ScottPlot.Plottables
+@using SeniorDesign.Components.Controls.ViewModels
 
-<h2>@PlotName</h2>
+<h2>@ViewModel.PlotName</h2>
 <BlazorPlot @ref="BlazorPlot" />
 
 @code {
-    public string DataID { get; set; }
-    public string PlotName { get; set; }
+    public LivePlotViewModel ViewModel { get; set; }
 
     private BlazorPlot BlazorPlot { get; set; }
     private DataStreamer Streamer { get; set; }
 
-    public LivePlot(string DataID)
+    protected override void OnAfterRender(bool firstRender)
     {
-        this.DataID = DataID;
-        this.PlotName = DataID;
-
+        if (!firstRender) return;
         Streamer = BlazorPlot.Plot.Add.DataStreamer(1000);
         Streamer.ViewScrollLeft();
+
+        Refresh();
     }
 
     public void Refresh()
     {
-        BlazorPlot.Refresh();
+        BlazorPlot?.Refresh();
     }
 
     public void AddValue(double value)
     {
-        Streamer.Add(value);
+        Streamer?.Add(value);
     }
 }

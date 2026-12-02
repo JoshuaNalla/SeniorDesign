@@ -1,7 +1,4 @@
 ﻿using MovellaDotPcSdk;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace SeniorDesign.src.SensorCollection.XSens
 {
@@ -18,12 +15,9 @@ namespace SeniorDesign.src.SensorCollection.XSens
             data.Add("Pitch", orientation.pitch());
             data.Add("Yaw", orientation.yaw());
 
-            //Getting values from the Movella vectors fails here. Not sure how to fix.
             //data.Add("AccelerationX", acceleration.value(0));
             //data.Add("AccelerationY", acceleration.value(1));
             //data.Add("AccelerationZ", acceleration.value(2));
-
-            var buh = packet.deviceId()?.toDeviceTypeString().toString();
 
             return new SensorDataPacket
             {
@@ -47,7 +41,7 @@ namespace SeniorDesign.src.SensorCollection.XSens
                 );
 
             long ticks = timeinfo.m_nano / 100;
-            return time.AddTicks( ticks );
+            return time.AddTicks(ticks);
         }
     }
 }

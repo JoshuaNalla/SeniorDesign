@@ -26,8 +26,9 @@
     <div class="col">
         @foreach (var livePlotGroup in sensorController.LivePlotGroups.Values)
         {
-            foreach (var livePlot in livePlotGroup.Values) {
-                <LivePlot @ref="livePlot.Plot"></LivePlot>
+            foreach (var livePlot in livePlotGroup.Values)
+            {
+                <LivePlot ViewModel="@livePlot" @ref="livePlot.Plot"></LivePlot>
             }
         }
     </div>
@@ -55,12 +56,19 @@
         ISensorProcessor processor = SensorProcessorFactory.GetSensorProcessor();
         isConnected = await processor.ConnectNearbySensorsAsync();
         await processor.BeginDataLivestreamAsync();
+        await sensorController.Bind();
+    }
+
+    private void Refresh()
+    {
+        InvokeAsync(StateHasChanged);
     }
 
     private SensorController sensorController = SensorController.Instance;
     protected override async void OnAfterRender(bool firstRender)
     {
         if (!firstRender) return;
-        await sensorController.Bind();
+
+        sensorController.Init(Refresh);
     }
 }

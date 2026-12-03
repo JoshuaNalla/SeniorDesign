@@ -12,13 +12,14 @@ namespace SeniorDesign.src.SensorCollection.XSens
             XsVector? acceleration = packet?.freeAcceleration();
             Utils.ErrorIfNull(packet, orientation, acceleration);
 
-            Dictionary<string, double> data = [];
-            data.Add("Roll", orientation.roll());
-            data.Add("Pitch", orientation.pitch());
-            data.Add("Yaw", orientation.yaw());
-            data.Add("AccelerationX", acceleration.value(0));
-            data.Add("AccelerationY", acceleration.value(1));
-            data.Add("AccelerationZ", acceleration.value(2));
+                Dictionary<string, double> data = [];
+                data.Add("Roll", orientation.roll());
+                data.Add("Pitch", orientation.pitch());
+                data.Add("Yaw", orientation.yaw());
+
+                data.Add("AccelerationX", acceleration.value(0));
+                data.Add("AccelerationY", acceleration.value(1));
+                data.Add("AccelerationZ", acceleration.value(2));
 
             return new SensorDataPacket
             {

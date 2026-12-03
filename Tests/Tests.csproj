@@ -42,6 +42,7 @@
         <Content Include="..\Components\Pages\Observation.razor" Link="Components\Pages\Observation.razor" />
         <Content Include="..\Components\Pages\Coaching.razor" Link="Components\Pages\Coaching.razor" />
         <Content Include="..\Components\Pages\Data.razor" Link="Components\Pages\Data.razor" />
+        <Content Include="..\Components\Controls\RecordingPanel.razor" Link="Components\Controls\RecordingPanel.razor" />
     </ItemGroup>
 
     <!-- Movella Dot native DLLs are Windows x64 only. TS-4 hardware tests need them next to the test DLL. -->

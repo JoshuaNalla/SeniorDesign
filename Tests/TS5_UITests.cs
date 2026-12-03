@@ -16,6 +16,11 @@ public class TS5_UITests : BunitContext
     {
         // ThemeSwitcher (Blazor.Bootstrap) needs JS. Replace it with an empty stub so NavMenu can render.
         ComponentFactories.AddStub<ThemeSwitcher>();
+
+        // Observation hosts the RecordingPanel, which needs a recording session.
+        Services.AddSingleton(new SeniorDesign.src.VideoCollection.RecordingSession(
+            new SeniorDesign.src.VideoCollection.FakeCameraController("unused.mp4"),
+            new SeniorDesign.src.VideoCollection.VideoStorage(Path.GetTempPath())));
     }
 
     private static string? RouteOf<T>() => typeof(T).GetCustomAttribute<RouteAttribute>()?.Template;

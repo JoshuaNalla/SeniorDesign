@@ -1,4 +1,5 @@
 @page "/"
+@using SeniorDesign.Components.Controls
 
 <div class="page-fill d-flex flex-column w-100 pt-2">
     <div class="observation-grid flex-grow-1 w-100">
@@ -11,7 +12,9 @@
         <div class="card mid-4"></div>
         <div class="card mid-5"></div>
         <div class="card mid-6"></div>
-        <div class="card session"></div>
+        <div class="card session">
+            <RecordingPanel />
+        </div>
         <div class="card session-actions"></div>
     </div>
 </div>

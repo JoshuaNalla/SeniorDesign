@@ -1,11 +1,13 @@
-﻿namespace SeniorDesign;
+﻿using SeniorDesign.src.VideoCollection;
+
+namespace SeniorDesign;
 
 public partial class App : Application
 {
-    public App()
+    public App(VideoStorage videoStorage)
     {
         InitializeComponent();
 
-        MainPage = new MainPage();
+        MainPage = new MainPage(videoStorage);
     }
 }

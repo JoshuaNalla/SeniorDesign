@@ -1,0 +1,76 @@
+.recording-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    height: 100%;
+}
+
+.panel-title {
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.start-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.start-btn {
+    flex: 1 1 auto;
+    white-space: nowrap;
+}
+
+.stop-btn {
+    width: 100%;
+}
+
+.rec-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--bs-danger);
+    white-space: nowrap;
+}
+
+.rec-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--bs-danger);
+    animation: rec-blink 1s steps(1) infinite;
+}
+
+@keyframes rec-blink {
+    50% { opacity: 0; }
+}
+
+.rec-status {
+    font-size: 0.875rem;
+    color: var(--bs-secondary-color);
+}
+
+.rec-error {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+}
+
+.recording-video video {
+    width: 100%;
+    border-radius: 8px;
+    background: #000;
+    aspect-ratio: 16 / 9;
+}
+
+.video-name {
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+    color: var(--bs-secondary-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

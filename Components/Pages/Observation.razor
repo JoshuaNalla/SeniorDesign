@@ -1,5 +1,11 @@
 @page "/"
 @using SeniorDesign.Components.Controls
+@using SeniorDesign.Components.Controls.Display
+@using SeniorDesign.Components.Controls.ViewModels
+@using SeniorDesign.Controllers
+@using SeniorDesign.src.SensorCollection
+@using SeniorDesign.src.SensorCollection.XSens
+@using SeniorDesign.src.SensorProcessing
 @using SeniorDesign.src.VideoCollection
 @implements IDisposable
 @inject RecordingSession Session
@@ -16,7 +22,6 @@
             else if (Session.State == RecordingState.Recording)
             {
                 <div class="camera-placeholder">
-                    <i class="bi bi-record-circle text-danger"></i>
                     <span>Recording in progress…</span>
                 </div>
             }
@@ -30,30 +35,247 @@
             else
             {
                 <div class="camera-placeholder">
-                    <i class="bi bi-camera-video"></i>
                     <span>No video recorded yet</span>
                 </div>
             }
         </div>
+
         <div class="card sensor-placement"></div>
 
         <div class="card mid-1"></div>
         <div class="card mid-2"></div>
-        <div class="card mid-3"></div>
-        <div class="card mid-4"></div>
+
+        <div class="card mid-3">
+            <div class="graph-panel">
+                <div class="graph-header">
+                    <span class="panel-title">@SelectedGraphLabel</span>
+                    <span class="graph-subtitle">Sensor @(selectedSensorIndex + 1)</span>
+                </div>
+                <div class="graph-body">
+                    <ErrorBoundary>
+                        <ChildContent>
+                            @if (SelectedPlot is { } livePlot)
+                            {
+                                <LivePlot @key="livePlot" ViewModel="@livePlot" @ref="livePlot.Plot" ShowTitle="false" Width="460" Height="150" />
+                            }
+                            else
+                            {
+                                <div class="graph-placeholder">
+                                    <span>@(DisplayedConnectedCount > 0 ? $"Waiting for data from Sensor {selectedSensorIndex + 1}…" : "Connect sensors to view live graph")</span>
+                                </div>
+                            }
+                        </ChildContent>
+                        <ErrorContent Context="ex">
+                            <div class="alert alert-danger sensor-error" role="alert">@ex.Message</div>
+                        </ErrorContent>
+                    </ErrorBoundary>
+                </div>
+            </div>
+        </div>
+
         <div class="card mid-5"></div>
         <div class="card mid-6"></div>
         <div class="card session">
             <RecordingPanel />
+            <div class="sensor-panel">
+                <div class="panel-title">Sensors</div>
+
+                <button class="btn btn-primary sensor-connect-btn" disabled="@isConnectingSensors" @onclick="ConnectSensorsAsync">
+                    @if (isConnectingSensors)
+                    {
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        <span>Connecting…</span>
+                    }
+                    else
+                    {
+                        <span>Connect Sensors</span>
+                    }
+                </button>
+
+                <div class="sensor-status-box">
+                    <div class="sensor-count-row">
+                        <span class="sensor-status-label">Connected</span>
+                        <span class="badge @(DisplayedConnectedCount > 0 ? "text-bg-success" : "text-bg-secondary") sensor-count">
+                            @DisplayedConnectedCount / @MaxSensors
+                        </span>
+                    </div>
+                    <div class="sensor-status-text">@SensorStatusText</div>
+                </div>
+
+                <div class="selector-group">
+                    <label class="selector-label" for="sensor-select">Sensor</label>
+                    <select id="sensor-select" class="form-select form-select-sm sensor-select" @bind="selectedSensorIndex">
+                        @for (int i = 0; i < MaxSensors; i++)
+                        {
+                            var sensorId = i < LiveSensorIds.Count ? LiveSensorIds[i] : null;
+                            <option value="@i">
+                                @(sensorId is not null ? $"Sensor {i + 1} ({sensorId})" : $"Sensor {i + 1}")
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="selector-group">
+                    <label class="selector-label" for="graph-select">Graph</label>
+                    <select id="graph-select" class="form-select form-select-sm graph-select" @bind="selectedGraphField">
+                        @foreach (var option in GraphOptions)
+                        {
+                            <option value="@option.Field">@option.Label</option>
+                        }
+                    </select>
+                </div>
+
+                @if (!string.IsNullOrEmpty(sensorErrorMessage))
+                {
+                    <div class="alert alert-danger sensor-error" role="alert">@sensorErrorMessage</div>
+                }
+            </div>
         </div>
         <div class="card session-actions"></div>
     </div>
 </div>
 
 @code {
+    private const int MaxSensors = 5;
+
+    private sealed record GraphOption(SensorPacketField Field, string Label);
+
+    private static readonly GraphOption[] GraphOptions =
+    [
+        new(SensorPacketField.Roll, "Roll"),
+        new(SensorPacketField.Pitch, "Pitch"),
+        new(SensorPacketField.Yaw, "Yaw"),
+        new(SensorPacketField.XAcceleration, "Acceleration X"),
+        new(SensorPacketField.YAcceleration, "Acceleration Y"),
+        new(SensorPacketField.ZAcceleration, "Acceleration Z"),
+    ];
+
+    private ISensorProcessor? sensorProcessor;
+    private SensorController? sensorController;
+    private bool isSensorConnected;
+    private bool isConnectingSensors;
+    private int connectedCount;
+    private string? sensorErrorMessage;
+
+    private int selectedSensorIndex;
+    private SensorPacketField selectedGraphField = GraphOptions[0].Field;
+
+    private List<string> LiveSensorIds =>
+        sensorController is null
+            ? []
+            : sensorController.LivePlotGroups.Keys
+                .OrderBy(k => k, StringComparer.Ordinal)
+                .Take(MaxSensors)
+                .ToList();
+
+    private int DisplayedConnectedCount => Math.Min(MaxSensors, Math.Max(connectedCount, LiveSensorIds.Count));
+
+    private string SensorStatusText =>
+        isConnectingSensors
+            ? $"Connecting… ({DisplayedConnectedCount})"
+            : isSensorConnected || DisplayedConnectedCount > 0
+                ? $"Connected ({DisplayedConnectedCount})"
+                : "Not Connected";
+
+    private string SelectedGraphLabel =>
+        GraphOptions.FirstOrDefault(g => g.Field == selectedGraphField)?.Label ?? selectedGraphField.ToString();
+
+    private LivePlotViewModel? SelectedPlot
+    {
+        get
+        {
+            if (sensorController is null) return null;
+            var ids = LiveSensorIds;
+            if (selectedSensorIndex < 0 || selectedSensorIndex >= ids.Count) return null;
+            if (!sensorController.LivePlotGroups.TryGetValue(ids[selectedSensorIndex], out var group)) return null;
+            return group.TryGetValue(selectedGraphField, out var vm) ? vm : null;
+        }
+    }
+
     protected override void OnInitialized()
     {
         Session.Changed += OnSessionChanged;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            CrashLog.Write("Observation.OnAfterRender", "firstRender");
+            sensorProcessor = SensorProcessorFactory.GetSensorProcessor();
+            sensorProcessor.SensorConnected += OnSensorConnected;
+            sensorController = SensorController.Instance;
+            sensorController.Init(RefreshSensors);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Observation.OnAfterRender", ex);
+        }
+    }
+
+    private async Task ConnectSensorsAsync()
+    {
+        CrashLog.Write("Observation.ConnectSensorsAsync", "Button clicked");
+        sensorErrorMessage = null;
+        connectedCount = 0;
+        isSensorConnected = false;
+        isConnectingSensors = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var processor = sensorProcessor ??= SensorProcessorFactory.GetSensorProcessor();
+            var controller = sensorController ??= SensorController.Instance;
+            controller.Init(RefreshSensors);
+
+            CrashLog.Write("Observation.ConnectSensorsAsync", "Calling ConnectNearbySensorsAsync");
+            isSensorConnected = await processor.ConnectNearbySensorsAsync();
+            CrashLog.Write("Observation.ConnectSensorsAsync", $"ConnectNearbySensorsAsync returned {isSensorConnected}");
+
+            bool started = await processor.BeginDataLivestreamAsync();
+            CrashLog.Write("Observation.ConnectSensorsAsync", $"BeginDataLivestreamAsync returned {started}");
+
+            isConnectingSensors = false;
+            await InvokeAsync(StateHasChanged);
+
+            _ = controller.Bind();
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Observation.ConnectSensorsAsync", ex);
+            sensorErrorMessage = ex.Message;
+            isConnectingSensors = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OnSensorConnected(string key)
+    {
+        try
+        {
+            CrashLog.Write("Observation.OnSensorConnected", $"Sensor connected: {key}");
+            if (connectedCount < MaxSensors)
+                connectedCount++;
+            _ = InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Observation.OnSensorConnected", ex);
+        }
+    }
+
+    private void RefreshSensors()
+    {
+        try
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Observation.RefreshSensors", ex);
+        }
     }
 
     private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
@@ -61,5 +283,15 @@
     public void Dispose()
     {
         Session.Changed -= OnSessionChanged;
+        try
+        {
+            if (sensorProcessor is not null)
+                sensorProcessor.SensorConnected -= OnSensorConnected;
+            sensorController?.Release(RefreshSensors);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Observation.Dispose", ex);
+        }
     }
 }

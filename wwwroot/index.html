@@ -31,6 +31,30 @@
                 }
             } catch (e) { }
         })();
+
+        window.courtsideTheme = {
+            _nextId: 0,
+            _observers: {},
+            isDark: function () {
+                return document.documentElement.getAttribute('data-bs-theme') === 'dark';
+            },
+            subscribe: function (dotNetRef) {
+                const observer = new MutationObserver(() => {
+                    dotNetRef.invokeMethodAsync('OnThemeChanged', window.courtsideTheme.isDark()).catch(() => {});
+                });
+                observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+                const id = ++window.courtsideTheme._nextId;
+                window.courtsideTheme._observers[id] = observer;
+                return id;
+            },
+            unsubscribe: function (id) {
+                const observer = window.courtsideTheme._observers[id];
+                if (observer) {
+                    observer.disconnect();
+                    delete window.courtsideTheme._observers[id];
+                }
+            }
+        };
     </script>
 </head>
 

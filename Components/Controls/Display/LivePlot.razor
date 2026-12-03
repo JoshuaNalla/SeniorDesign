@@ -1,14 +1,31 @@
 ﻿@using BlazorExpress.ChartJS
+@using Microsoft.JSInterop
 @using SeniorDesign.Components.Controls.ViewModels
+@inject IJSRuntime JS
+@implements IDisposable
 
-<h2>@ViewModel.PlotName</h2>
-<LineChart @ref="lineChart" Width="600" Height="250" />
+@if (ShowTitle)
+{
+    <h2>@ViewModel.PlotName</h2>
+}
+<LineChart @ref="lineChart" Width="@Width" Height="@Height" />
 
 @code {
     [Parameter, EditorRequired]
     public LivePlotViewModel ViewModel { get; set; } = default!;
 
+    [Parameter]
+    public int Width { get; set; } = 600;
+
+    [Parameter]
+    public int Height { get; set; } = 250;
+
+    [Parameter]
+    public bool ShowTitle { get; set; } = true;
+
     private const int MAX_POINTS = 200;
+    private const string LightModeColor = "#000000";
+    private const string DarkModeColor = "#d3d3d3";
 
     private LineChart lineChart = default!;
     private BlazorExpress.ChartJS.ChartData chartData = default!;
@@ -20,17 +37,34 @@
     private readonly Queue<string> labels = new();
     private long sampleIndex = 0;
     private bool isInitialized = false;
+    private volatile bool isDisposed = false;
     private int isRefreshing = 0;
     private int refreshLogCount = 0;
+    private DotNetObjectReference<LivePlot>? dotNetRef;
+    private int? themeSubscriptionId;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) return;
+        if (!firstRender || isInitialized || isDisposed) return;
+
+        bool isDark = false;
+        try
+        {
+            isDark = await JS.InvokeAsync<bool>("courtsideTheme.isDark");
+        }
+        catch
+        {
+            // Default to light mode if JS helper is unavailable.
+        }
+
+        string lineColor = isDark ? DarkModeColor : LightModeColor;
 
         dataset = new LineChartDataset
         {
             Label = ViewModel?.PlotName ?? "Data",
             Data = new List<double?>(),
+            BorderColor = lineColor,
+            BackgroundColor = lineColor,
             BorderWidth = 2,
             PointRadius = new List<double> { 0 },
         };
@@ -61,11 +95,41 @@
 
         await lineChart.InitializeAsync(chartData, lineChartOptions);
         isInitialized = true;
+
+        try
+        {
+            dotNetRef = DotNetObjectReference.Create(this);
+            themeSubscriptionId = await JS.InvokeAsync<int>("courtsideTheme.subscribe", dotNetRef);
+        }
+        catch
+        {
+            // Ignore if JS observer cannot be registered.
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnThemeChanged(bool isDark)
+    {
+        if (!isInitialized || isDisposed) return;
+
+        string lineColor = isDark ? DarkModeColor : LightModeColor;
+        dataset.BorderColor = lineColor;
+        dataset.BackgroundColor = lineColor;
+
+        try
+        {
+            await lineChart.UpdateAsync(chartData, lineChartOptions);
+        }
+        catch (Exception ex)
+        {
+            if (!isDisposed)
+                CrashLog.Error($"LivePlot.OnThemeChanged({ViewModel?.PlotName})", ex);
+        }
     }
 
     public void Refresh()
     {
-        if (!isInitialized) return;
+        if (!isInitialized || isDisposed) return;
         if (Interlocked.Exchange(ref isRefreshing, 1) == 1) return;
 
         _ = InvokeAsync(RefreshInternalAsync);
@@ -75,6 +139,8 @@
     {
         try
         {
+            if (isDisposed) return;
+
             List<string> labelSnapshot;
             List<double?> valueSnapshot;
 
@@ -95,7 +161,8 @@
         }
         catch (Exception ex)
         {
-            CrashLog.Error($"LivePlot.RefreshInternal({ViewModel?.PlotName})", ex);
+            if (!isDisposed)
+                CrashLog.Error($"LivePlot.RefreshInternal({ViewModel?.PlotName})", ex);
         }
         finally
         {
@@ -105,6 +172,8 @@
 
     public void AddValue(double value)
     {
+        if (isDisposed) return;
+
         lock (dataLock)
         {
             if (values.Count >= MAX_POINTS)
@@ -116,5 +185,20 @@
             values.Enqueue(value);
             labels.Enqueue((++sampleIndex).ToString());
         }
+    }
+
+    public void Dispose()
+    {
+        isDisposed = true;
+        if (ViewModel?.Plot == this)
+            ViewModel.Plot = null!;
+
+        if (themeSubscriptionId is { } subId)
+        {
+            themeSubscriptionId = null;
+            _ = JS.InvokeVoidAsync("courtsideTheme.unsubscribe", subId);
+        }
+        dotNetRef?.Dispose();
+        dotNetRef = null;
     }
 }

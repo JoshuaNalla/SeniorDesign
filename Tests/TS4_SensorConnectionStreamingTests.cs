@@ -60,14 +60,14 @@ public class TS4_SensorConnectionStreamingTests : IClassFixture<SensorFixture>
     private async Task<SensorDataPacket[]> StreamFor(TimeSpan duration)
     {
         var s = _fx.Sensors!;
-        s.Packets.Clear();   // throw away anything left from an earlier test
-        // Safer once ISensorProcessor.DrainPackets() is switched on: s.DrainPackets();
+        while (s.GetNextPacket() is not null) { }   // throw away anything left from an earlier test
         Assert.True(await s.BeginDataLivestreamAsync(), "BeginDataLivestreamAsync returned false");
         await Task.Delay(duration);
         Assert.True(await s.EndDataLivestreamAsync(), "EndDataLivestreamAsync returned false");
         await Task.Delay(200);   // let in-flight callbacks land
-        return s.Packets.ToArray();   // read after streaming stops, so the SDK isn't still writing
-        // Safer once DrainPackets() is switched on: return s.DrainPackets().ToArray();
+        var drained = new List<SensorDataPacket>();
+        while (s.GetNextPacket() is { } pkt) drained.Add(pkt);
+        return drained.ToArray();
     }
 
     // TC-4.1 (Integration): Verify that the system connects to the Movella Dot sensors when they are switched
@@ -91,9 +91,9 @@ public class TS4_SensorConnectionStreamingTests : IClassFixture<SensorFixture>
             Assert.False(string.IsNullOrEmpty(p.SensorID));
             Assert.NotNull(p.SampleTime);
             Assert.NotNull(p.ArrivalTime);
-            Assert.InRange(p.Roll, -180, 180);
-            Assert.InRange(p.Pitch, -90, 90);
-            Assert.InRange(p.Yaw, -180, 180);
+            Assert.InRange(p.Data[SensorPacketField.Roll], -180, 180);
+            Assert.InRange(p.Data[SensorPacketField.Pitch], -90, 90);
+            Assert.InRange(p.Data[SensorPacketField.Yaw], -180, 180);
             // Angular velocity check: switch on once SensorDataPacket has the AngularVelocity fields.
             //Assert.False(double.IsNaN(p.AngularVelocityX) || double.IsNaN(p.AngularVelocityY) || double.IsNaN(p.AngularVelocityZ));
         });

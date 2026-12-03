@@ -26,7 +26,6 @@ public sealed class RecordingSession
     private readonly IRecordedVideoStore? _videoStore;
     private readonly TimeProvider _time;
     private HashSet<ClipInfo> _clipsBeforeStart = new();
-    private bool _latestVideoLoaded;
 
     // How long to wait for the camera to finish writing the clip and list it after stopping.
     public int NewClipPollAttempts { get; init; } = 40;
@@ -61,40 +60,6 @@ public sealed class RecordingSession
 
     /// <summary>Raised whenever State, Error or the saved clip changes.</summary>
     public event Action? Changed;
-
-    /// <summary>
-    /// Restores the most recently saved video from the database if nothing has been recorded
-    /// in this app session yet and the file still exists in local video storage.
-    /// </summary>
-    public async Task LoadLatestSavedVideoAsync(CancellationToken ct = default)
-    {
-        if (_latestVideoLoaded || _videoStore is null || SavedFileName is not null || State != RecordingState.Idle)
-            return;
-
-        _latestVideoLoaded = true;
-        try
-        {
-            var latestPath = await _videoStore.GetLatestVideoFilePathAsync(ct);
-            if (string.IsNullOrWhiteSpace(latestPath) || !File.Exists(latestPath))
-                return;
-
-            var fileName = Path.GetFileName(latestPath);
-            if (string.IsNullOrWhiteSpace(fileName))
-                return;
-
-            // Ensure the file is inside the virtual-host folder so the WebView can play it.
-            var expectedPath = Path.GetFullPath(_storage.PathFor(fileName));
-            if (!string.Equals(Path.GetFullPath(latestPath), expectedPath, StringComparison.OrdinalIgnoreCase))
-                return;
-
-            SavedFileName = fileName;
-            SetState(RecordingState.Saved);
-        }
-        catch
-        {
-            // Non-fatal: the UI simply starts without a preloaded clip.
-        }
-    }
 
     public async Task StartAsync(CancellationToken ct = default)
     {
@@ -159,7 +124,6 @@ public sealed class RecordingSession
             }
 
             SavedFileName = fileName;
-            _latestVideoLoaded = true;
             SetState(RecordingState.Saved);
         }
         catch (Exception e)

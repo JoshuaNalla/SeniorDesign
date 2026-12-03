@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace SeniorDesign.src.VideoCollection;
 
 
@@ -20,8 +22,27 @@ public sealed class GoProCameraController : ICameraController
 
     public async Task ConnectAsync(CancellationToken ct = default)
     {
-        if (_options.Transport == TransportType.Usb)
+        if (_options.Transport != TransportType.Usb)
+            return;
+
+        try
+        {
             await _client.EnableWiredUsbAsync(ct);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.InternalServerError)
+        {
+            // GoPro returns 500 Internal Server Error to wired_usb?p=1 when wired USB control
+            // is already enabled (e.g. camera was already plugged in before the app started).
+            // Confirm the camera is responsive before treating it as connected.
+            try
+            {
+                await _client.GetMediaListJsonAsync(ct);
+            }
+            catch
+            {
+                throw ex;
+            }
+        }
     }
 
     public async Task StartRecordingAsync(CancellationToken ct = default)

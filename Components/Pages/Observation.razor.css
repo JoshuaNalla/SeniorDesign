@@ -34,14 +34,6 @@
     object-fit: contain;
 }
 
-.camera-video-name {
-    font-size: 0.8rem;
-    color: var(--bs-secondary-color);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .camera-placeholder {
     display: flex;
     flex-direction: column;

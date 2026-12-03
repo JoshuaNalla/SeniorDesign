@@ -30,35 +30,14 @@
         <i class="bi bi-stop-fill"></i> Stop
     </button>
 
-    @if (StatusText is { } status)
-    {
-        <div class="rec-status">
-            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> @status
-        </div>
-    }
-
     @if (Session.Error is { } error)
     {
         <div class="alert alert-danger rec-error" role="alert">@error</div>
-    }
-
-    @if (Session.State == RecordingState.Saved && Session.SavedFileName is { } savedName)
-    {
-        <div class="rec-status video-name" title="@Session.SavedFilePath">
-            <i class="bi bi-check-circle-fill text-success"></i> Saved: @savedName
-        </div>
     }
 </div>
 
 @code {
     private Timer? _tick;
-
-    private string? StatusText => Session.State switch
-    {
-        RecordingState.Stopping => "Stopping…",
-        RecordingState.Saving => "Saving video from the camera…",
-        _ => null,
-    };
 
     protected override void OnInitialized()
     {

@@ -6,15 +6,17 @@ namespace SeniorDesign.Components.Controls.ViewModels
     public class LivePlotViewModel : IdentifiableControl
     {
         public LivePlot Plot { get; set; }
+        public SensorPacketField Field { get; }
         public string PlotName { get; set; }
 
         /// <summary>Fixed y-axis range for this plot, or null to auto-scale.</summary>
         public AxisRange? YRange { get; set; }
 
-        public LivePlotViewModel(string plotName) : base()
+        public LivePlotViewModel(SensorPacketField field) : base()
         {
-            PlotName = plotName;
-            YRange = SensorFieldRanges.For(plotName);
+            Field = field;
+            PlotName = field.ToString();
+            YRange = SensorFieldRanges.For(field);
         }
     }
 }

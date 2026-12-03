@@ -1,0 +1,77 @@
+@using SeniorDesign.src.VideoCollection
+@implements IDisposable
+@inject RecordingSession Session
+
+<div class="recording-panel">
+    <div class="panel-title">Video Recording</div>
+
+    <div class="start-row">
+        <button class="btn btn-danger start-btn" disabled="@(!Session.CanStart)" @onclick="StartAsync">
+            @if (Session.State == RecordingState.Starting)
+            {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            }
+            else
+            {
+                <i class="bi bi-record-circle"></i>
+            }
+            Start Recording
+        </button>
+
+        @if (Session.State == RecordingState.Recording)
+        {
+            <span class="rec-timer" role="timer" aria-label="Recording time">
+                <span class="rec-dot"></span>@FormatElapsed(Session.Elapsed)
+            </span>
+        }
+    </div>
+
+    <button class="btn btn-outline-secondary stop-btn" disabled="@(!Session.CanStop)" @onclick="StopAsync">
+        <i class="bi bi-stop-fill"></i> Stop
+    </button>
+
+    @if (Session.Error is { } error)
+    {
+        <div class="alert alert-danger rec-error" role="alert">@error</div>
+    }
+</div>
+
+@code {
+    private Timer? _tick;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        UpdateTimer();
+    }
+
+    private Task StartAsync() => Session.StartAsync();
+    private Task StopAsync() => Session.StopAsync();
+
+    private void OnSessionChanged()
+    {
+        UpdateTimer();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // Re-render a few times a second while recording so the timer counts up.
+    private void UpdateTimer()
+    {
+        if (Session.State == RecordingState.Recording)
+            _tick ??= new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(250));
+        else
+        {
+            _tick?.Dispose();
+            _tick = null;
+        }
+    }
+
+    internal static string FormatElapsed(TimeSpan t) =>
+        t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        _tick?.Dispose();
+    }
+}

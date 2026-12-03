@@ -60,4 +60,21 @@ public class TS1_CameraConnectionTests
         var (cam, _) = Make(TransportType.Usb, Always(HttpStatusCode.ServiceUnavailable));
         await Assert.ThrowsAsync<HttpRequestException>(() => cam.ConnectAsync());
     }
+
+    // TC-1.7 (Unit): Verify that when wired USB control is already enabled (GoPro returns 500 to wired_usb?p=1)
+    // and the camera responds to media list, ConnectAsync succeeds.
+    [Fact]
+    public async Task Connect_OverUsb_AlreadyEnabled_SucceedsWhenResponsive()
+    {
+        var (cam, stub) = Make(TransportType.Usb, req =>
+            Path(req) == "/gopro/camera/control/wired_usb?p=1"
+                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"media":[]}""") });
+
+        await cam.ConnectAsync();
+
+        Assert.Equal(
+            new[] { "/gopro/camera/control/wired_usb?p=1", "/gopro/media/list" },
+            stub.Requests.Select(Path));
+    }
 }

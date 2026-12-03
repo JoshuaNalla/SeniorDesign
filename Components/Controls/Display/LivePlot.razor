@@ -1,5 +1,7 @@
 ﻿@using BlazorExpress.ChartJS
+@using Microsoft.JSInterop
 @using SeniorDesign.Components.Controls.ViewModels
+@inject IJSRuntime JS
 @implements IDisposable
 
 @if (ShowTitle)
@@ -22,6 +24,8 @@
     public bool ShowTitle { get; set; } = true;
 
     private const int MAX_POINTS = 200;
+    private const string LightModeColor = "#000000";
+    private const string DarkModeColor = "#d3d3d3";
 
     private LineChart lineChart = default!;
     private BlazorExpress.ChartJS.ChartData chartData = default!;
@@ -36,15 +40,31 @@
     private volatile bool isDisposed = false;
     private int isRefreshing = 0;
     private int refreshLogCount = 0;
+    private DotNetObjectReference<LivePlot>? dotNetRef;
+    private int? themeSubscriptionId;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || isInitialized || isDisposed) return;
 
+        bool isDark = false;
+        try
+        {
+            isDark = await JS.InvokeAsync<bool>("courtsideTheme.isDark");
+        }
+        catch
+        {
+            // Default to light mode if JS helper is unavailable.
+        }
+
+        string lineColor = isDark ? DarkModeColor : LightModeColor;
+
         dataset = new LineChartDataset
         {
             Label = ViewModel?.PlotName ?? "Data",
             Data = new List<double?>(),
+            BorderColor = lineColor,
+            BackgroundColor = lineColor,
             BorderWidth = 2,
             PointRadius = new List<double> { 0 },
         };
@@ -75,6 +95,36 @@
 
         await lineChart.InitializeAsync(chartData, lineChartOptions);
         isInitialized = true;
+
+        try
+        {
+            dotNetRef = DotNetObjectReference.Create(this);
+            themeSubscriptionId = await JS.InvokeAsync<int>("courtsideTheme.subscribe", dotNetRef);
+        }
+        catch
+        {
+            // Ignore if JS observer cannot be registered.
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnThemeChanged(bool isDark)
+    {
+        if (!isInitialized || isDisposed) return;
+
+        string lineColor = isDark ? DarkModeColor : LightModeColor;
+        dataset.BorderColor = lineColor;
+        dataset.BackgroundColor = lineColor;
+
+        try
+        {
+            await lineChart.UpdateAsync(chartData, lineChartOptions);
+        }
+        catch (Exception ex)
+        {
+            if (!isDisposed)
+                CrashLog.Error($"LivePlot.OnThemeChanged({ViewModel?.PlotName})", ex);
+        }
     }
 
     public void Refresh()
@@ -142,5 +192,13 @@
         isDisposed = true;
         if (ViewModel?.Plot == this)
             ViewModel.Plot = null!;
+
+        if (themeSubscriptionId is { } subId)
+        {
+            themeSubscriptionId = null;
+            _ = JS.InvokeVoidAsync("courtsideTheme.unsubscribe", subId);
+        }
+        dotNetRef?.Dispose();
+        dotNetRef = null;
     }
 }

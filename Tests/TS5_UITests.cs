@@ -102,7 +102,7 @@ public class TS5_UITests : BunitContext
             .Select(o => o.GetAttribute("value"))
             .ToArray();
         Assert.Equal(
-            new[] { "Roll", "Pitch", "Yaw", "AccelerationX", "AccelerationY", "AccelerationZ" },
+            new[] { "Roll", "Pitch", "Yaw", "XAcceleration", "YAcceleration", "ZAcceleration" },
             graphOptions);
     }
 }

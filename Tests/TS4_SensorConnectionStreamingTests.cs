@@ -91,9 +91,9 @@ public class TS4_SensorConnectionStreamingTests : IClassFixture<SensorFixture>
             Assert.False(string.IsNullOrEmpty(p.SensorID));
             Assert.NotNull(p.SampleTime);
             Assert.NotNull(p.ArrivalTime);
-            Assert.InRange(p.Data["Roll"], -180, 180);
-            Assert.InRange(p.Data["Pitch"], -90, 90);
-            Assert.InRange(p.Data["Yaw"], -180, 180);
+            Assert.InRange(p.Data[SensorPacketField.Roll], -180, 180);
+            Assert.InRange(p.Data[SensorPacketField.Pitch], -90, 90);
+            Assert.InRange(p.Data[SensorPacketField.Yaw], -180, 180);
             // Angular velocity check: switch on once SensorDataPacket has the AngularVelocity fields.
             //Assert.False(double.IsNaN(p.AngularVelocityX) || double.IsNaN(p.AngularVelocityY) || double.IsNaN(p.AngularVelocityZ));
         });

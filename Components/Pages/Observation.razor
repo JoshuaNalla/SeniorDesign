@@ -3,6 +3,7 @@
 @using SeniorDesign.Components.Controls.Display
 @using SeniorDesign.Components.Controls.ViewModels
 @using SeniorDesign.Controllers
+@using SeniorDesign.src.SensorCollection
 @using SeniorDesign.src.SensorCollection.XSens
 @using SeniorDesign.src.SensorProcessing
 @using SeniorDesign.src.VideoCollection
@@ -21,7 +22,6 @@
             else if (Session.State == RecordingState.Recording)
             {
                 <div class="camera-placeholder">
-                    <i class="bi bi-record-circle text-danger"></i>
                     <span>Recording in progress…</span>
                 </div>
             }
@@ -117,10 +117,10 @@
 
                 <div class="selector-group">
                     <label class="selector-label" for="graph-select">Graph</label>
-                    <select id="graph-select" class="form-select form-select-sm graph-select" @bind="selectedGraphKey">
+                    <select id="graph-select" class="form-select form-select-sm graph-select" @bind="selectedGraphField">
                         @foreach (var option in GraphOptions)
                         {
-                            <option value="@option.Key">@option.Label</option>
+                            <option value="@option.Field">@option.Label</option>
                         }
                     </select>
                 </div>
@@ -138,16 +138,16 @@
 @code {
     private const int MaxSensors = 5;
 
-    private sealed record GraphOption(string Key, string Label);
+    private sealed record GraphOption(SensorPacketField Field, string Label);
 
     private static readonly GraphOption[] GraphOptions =
     [
-        new("Roll", "Roll"),
-        new("Pitch", "Pitch"),
-        new("Yaw", "Yaw"),
-        new("AccelerationX", "Acceleration X"),
-        new("AccelerationY", "Acceleration Y"),
-        new("AccelerationZ", "Acceleration Z"),
+        new(SensorPacketField.Roll, "Roll"),
+        new(SensorPacketField.Pitch, "Pitch"),
+        new(SensorPacketField.Yaw, "Yaw"),
+        new(SensorPacketField.XAcceleration, "Acceleration X"),
+        new(SensorPacketField.YAcceleration, "Acceleration Y"),
+        new(SensorPacketField.ZAcceleration, "Acceleration Z"),
     ];
 
     private ISensorProcessor? sensorProcessor;
@@ -158,7 +158,7 @@
     private string? sensorErrorMessage;
 
     private int selectedSensorIndex;
-    private string selectedGraphKey = GraphOptions[0].Key;
+    private SensorPacketField selectedGraphField = GraphOptions[0].Field;
 
     private List<string> LiveSensorIds =>
         sensorController is null
@@ -178,7 +178,7 @@
                 : "Not Connected";
 
     private string SelectedGraphLabel =>
-        GraphOptions.FirstOrDefault(g => g.Key == selectedGraphKey)?.Label ?? selectedGraphKey;
+        GraphOptions.FirstOrDefault(g => g.Field == selectedGraphField)?.Label ?? selectedGraphField.ToString();
 
     private LivePlotViewModel? SelectedPlot
     {
@@ -188,7 +188,7 @@
             var ids = LiveSensorIds;
             if (selectedSensorIndex < 0 || selectedSensorIndex >= ids.Count) return null;
             if (!sensorController.LivePlotGroups.TryGetValue(ids[selectedSensorIndex], out var group)) return null;
-            return group.TryGetValue(selectedGraphKey, out var vm) ? vm : null;
+            return group.TryGetValue(selectedGraphField, out var vm) ? vm : null;
         }
     }
 

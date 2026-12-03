@@ -61,7 +61,15 @@
             Interaction = new Interaction { Mode = InteractionMode.Index },
             Scales = new Scales
             {
-                
+                // Fixed range so the axis doesn't jump around as values change.
+                Y = ViewModel?.YRange is { } range
+                    ? new ChartAxes
+                    {
+                        Min = range.Min,
+                        Max = range.Max,
+                        Ticks = new ChartAxesTicks { StepSize = range.Step },
+                    }
+                    : null,
             }
         };
 
@@ -118,14 +126,6 @@
 
         lock (dataLock)
         {
-            // Sizing not working.
-            // double max = lineChartOptions.Scales.Y.Max ?? 0;
-            // double min = lineChartOptions.Scales.Y.Min ?? 0;
-            // if (value > max)
-            //     lineChartOptions.Scales.Y.Max = value;
-            // else if (value < min)
-            //     lineChartOptions.Scales.Y.Min = value;
-
             if (values.Count >= MAX_POINTS)
             {
                 values.Dequeue();

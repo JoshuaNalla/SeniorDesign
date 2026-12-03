@@ -8,7 +8,7 @@
     [Parameter, EditorRequired]
     public LivePlotViewModel ViewModel { get; set; } = default!;
 
-    private const int MaxPoints = 200;
+    private const int MAX_POINTS = 200;
 
     private LineChart lineChart = default!;
     private BlazorExpress.ChartJS.ChartData chartData = default!;
@@ -25,56 +25,42 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (firstRender) return;
 
-        try
+        dataset = new LineChartDataset
         {
-            CrashLog.Write("LivePlot.OnAfterRenderAsync", $"Initializing LineChart for {ViewModel?.PlotName}");
+            Label = ViewModel?.PlotName ?? "Data",
+            Data = new List<double?>(),
+            BorderWidth = 2,
+            PointRadius = new List<double> { 0 },
+        };
 
-            dataset = new LineChartDataset
-            {
-                Label = ViewModel?.PlotName ?? "Data",
-                Data = new List<double?>(),
-                BorderWidth = 2,
-                PointRadius = new List<double> { 0 },
-            };
-
-            chartData = new BlazorExpress.ChartJS.ChartData
-            {
-                Labels = new List<string>(),
-                Datasets = new List<IChartDataset> { dataset }
-            };
-
-            lineChartOptions = new LineChartOptions
-            {
-                Responsive = true,
-                Interaction = new Interaction { Mode = InteractionMode.Index },
-            };
-
-            await lineChart.InitializeAsync(chartData, lineChartOptions);
-            isInitialized = true;
-            CrashLog.Write("LivePlot.OnAfterRenderAsync", $"Initialized LineChart for {ViewModel?.PlotName}");
-        }
-        catch (Exception ex)
+        chartData = new BlazorExpress.ChartJS.ChartData
         {
-            CrashLog.Error($"LivePlot.OnAfterRenderAsync({ViewModel?.PlotName})", ex);
-            throw;
-        }
+            Labels = new List<string>(),
+            Datasets = new List<IChartDataset> { dataset }
+        };
+
+        lineChartOptions = new LineChartOptions
+        {
+            Responsive = true,
+            Interaction = new Interaction { Mode = InteractionMode.Index },
+            Scales = new Scales
+            {
+                
+            }
+        };
+
+        await lineChart.InitializeAsync(chartData, lineChartOptions);
+        isInitialized = true;
     }
 
     public void Refresh()
     {
-        try
-        {
-            if (!isInitialized) return;
-            if (Interlocked.Exchange(ref isRefreshing, 1) == 1) return;
+        if (!isInitialized) return;
+        if (Interlocked.Exchange(ref isRefreshing, 1) == 1) return;
 
-            _ = InvokeAsync(RefreshInternalAsync);
-        }
-        catch (Exception ex)
-        {
-            CrashLog.Error($"LivePlot.Refresh({ViewModel?.PlotName})", ex);
-        }
+        _ = InvokeAsync(RefreshInternalAsync);
     }
 
     private async Task RefreshInternalAsync()
@@ -111,23 +97,24 @@
 
     public void AddValue(double value)
     {
-        try
+        lock (dataLock)
         {
-            lock (dataLock)
-            {
-                if (values.Count >= MaxPoints)
-                {
-                    values.Dequeue();
-                    labels.Dequeue();
-                }
+            // Sizing not working.
+            // double max = lineChartOptions.Scales.Y.Max ?? 0;
+            // double min = lineChartOptions.Scales.Y.Min ?? 0;
+            // if (value > max)
+            //     lineChartOptions.Scales.Y.Max = value;
+            // else if (value < min)
+            //     lineChartOptions.Scales.Y.Min = value;
 
-                values.Enqueue(value);
-                labels.Enqueue((++sampleIndex).ToString());
+            if (values.Count >= MAX_POINTS)
+            {
+                values.Dequeue();
+                labels.Dequeue();
             }
-        }
-        catch (Exception ex)
-        {
-            CrashLog.Error($"LivePlot.AddValue({ViewModel?.PlotName})", ex);
+
+            values.Enqueue(value);
+            labels.Enqueue((++sampleIndex).ToString());
         }
     }
 }

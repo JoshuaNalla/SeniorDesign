@@ -9,7 +9,8 @@ namespace SeniorDesign.Controllers
     public class SensorController
     {
         public static SensorController Instance { get; } = new();
-        public ConcurrentDictionary<string, Dictionary<string, LivePlotViewModel>> LivePlotGroups = new();
+        // Sensor ID -> (field -> plot). One plot per field the sensor sends.
+        public ConcurrentDictionary<string, Dictionary<SensorPacketField, LivePlotViewModel>> LivePlotGroups = new();
 
         private ISensorProcessor SensorProcessor { get; set; } = SensorProcessorFactory.GetSensorProcessor();
         private PeriodicTimer Timer { get; set; } = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
@@ -79,7 +80,7 @@ namespace SeniorDesign.Controllers
                 List<SensorDataPacket> packets = GetDataPackets();
                 foreach (var packet in packets)
                 {
-                    if (!LivePlotGroups.TryGetValue(packet.SensorID, out Dictionary<string, LivePlotViewModel>? livePlotGroup))
+                    if (!LivePlotGroups.TryGetValue(packet.SensorID, out Dictionary<SensorPacketField, LivePlotViewModel>? livePlotGroup))
                     {
                         CrashLog.Write("SensorController.AddNewValues", $"Binding new plot group for SensorID={packet.SensorID}");
                         BindPlotGroup(packet.SensorID, packet.Data.Keys.ToList());
@@ -119,11 +120,11 @@ namespace SeniorDesign.Controllers
             return packets;
         }
 
-        private void BindPlotGroup(string dataId, List<string> dataFields)
+        private void BindPlotGroup(string dataId, List<SensorPacketField> dataFields)
         {
             try
             {
-                Dictionary<string, LivePlotViewModel> livePlotGroup = [];
+                Dictionary<SensorPacketField, LivePlotViewModel> livePlotGroup = [];
                 foreach (var field in dataFields)
                 {
                     livePlotGroup.Add(field, new LivePlotViewModel(field));

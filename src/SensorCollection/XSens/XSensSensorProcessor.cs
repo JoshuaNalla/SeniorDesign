@@ -590,7 +590,7 @@ namespace SeniorDesign.src.SensorProcessing.XSens
                 Packets.Enqueue(transmuted);
 
                 if (count <= 5)
-                    CrashLog.Write("XSens.onLiveDataAvailable", $"Packet #{count} enqueued: SensorID={transmuted.SensorID}, Roll={transmuted.Data.GetValueOrDefault("Roll"):F2}");
+                    CrashLog.Write("XSens.onLiveDataAvailable", $"Packet #{count} enqueued: SensorID={transmuted.SensorID}, Roll={transmuted.Data.GetValueOrDefault(SensorPacketField.Roll):F2}");
             }
             catch (Exception ex)
             {

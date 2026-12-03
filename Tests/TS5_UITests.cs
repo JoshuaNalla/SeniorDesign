@@ -91,7 +91,7 @@ public class TS5_UITests : BunitContext
     {
         var cut = Render<Observation>();
 
-        Assert.Equal(10, cut.FindAll(".observation-grid > .card").Count);
+        Assert.Equal(9, cut.FindAll(".observation-grid > .card").Count);
         Assert.NotNull(cut.Find(".card.session .sensor-connect-btn"));
         Assert.Contains("0 / 5", cut.Find(".card.session .sensor-count").TextContent);
 

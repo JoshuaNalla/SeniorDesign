@@ -3,7 +3,7 @@
     display: grid;
     gap: 1.25rem;
     grid-template-columns: 1.6fr 2.0fr 3.4fr 2.0fr;
-    grid-template-rows: repeat(4, 1fr);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
     grid-template-areas:
         "camera camera  mid3   session"
         "camera camera  mid3   session"
@@ -169,10 +169,9 @@
 .mid-1            { grid-area: mid1;    min-height: 120px; }
 .mid-2            { grid-area: mid2;    min-height: 120px; }
 .mid-3            { grid-area: mid3;    min-height: 120px; overflow: hidden; }
-.mid-4            { grid-area: mid4;    min-height: 120px; }
 .mid-5            { grid-area: mid5;    min-height: 120px; }
 .mid-6            { grid-area: mid6;    min-height: 120px; }
-.session          { grid-area: session; min-height: 400px; overflow-y: auto; }
+.session          { grid-area: session; min-height: 0; overflow-y: auto; }
 .session-actions  { grid-area: actions; min-height: 120px; }
 
 /* Responsive collapse on smaller screens */
@@ -184,7 +183,7 @@
             "camera  camera"
             "sensor  mid1"
             "sensor  mid2"
-            "mid3    mid4"
+            "mid3    mid3"
             "mid5    mid6"
             "session session"
             "actions actions";

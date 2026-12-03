@@ -1,12 +1,25 @@
 ﻿@using BlazorExpress.ChartJS
 @using SeniorDesign.Components.Controls.ViewModels
+@implements IDisposable
 
-<h2>@ViewModel.PlotName</h2>
-<LineChart @ref="lineChart" Width="600" Height="250" />
+@if (ShowTitle)
+{
+    <h2>@ViewModel.PlotName</h2>
+}
+<LineChart @ref="lineChart" Width="@Width" Height="@Height" />
 
 @code {
     [Parameter, EditorRequired]
     public LivePlotViewModel ViewModel { get; set; } = default!;
+
+    [Parameter]
+    public int Width { get; set; } = 600;
+
+    [Parameter]
+    public int Height { get; set; } = 250;
+
+    [Parameter]
+    public bool ShowTitle { get; set; } = true;
 
     private const int MAX_POINTS = 200;
 
@@ -20,12 +33,13 @@
     private readonly Queue<string> labels = new();
     private long sampleIndex = 0;
     private bool isInitialized = false;
+    private volatile bool isDisposed = false;
     private int isRefreshing = 0;
     private int refreshLogCount = 0;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) return;
+        if (!firstRender || isInitialized || isDisposed) return;
 
         dataset = new LineChartDataset
         {
@@ -57,7 +71,7 @@
 
     public void Refresh()
     {
-        if (!isInitialized) return;
+        if (!isInitialized || isDisposed) return;
         if (Interlocked.Exchange(ref isRefreshing, 1) == 1) return;
 
         _ = InvokeAsync(RefreshInternalAsync);
@@ -67,6 +81,8 @@
     {
         try
         {
+            if (isDisposed) return;
+
             List<string> labelSnapshot;
             List<double?> valueSnapshot;
 
@@ -87,7 +103,8 @@
         }
         catch (Exception ex)
         {
-            CrashLog.Error($"LivePlot.RefreshInternal({ViewModel?.PlotName})", ex);
+            if (!isDisposed)
+                CrashLog.Error($"LivePlot.RefreshInternal({ViewModel?.PlotName})", ex);
         }
         finally
         {
@@ -97,6 +114,8 @@
 
     public void AddValue(double value)
     {
+        if (isDisposed) return;
+
         lock (dataLock)
         {
             // Sizing not working.
@@ -116,5 +135,12 @@
             values.Enqueue(value);
             labels.Enqueue((++sampleIndex).ToString());
         }
+    }
+
+    public void Dispose()
+    {
+        isDisposed = true;
+        if (ViewModel?.Plot == this)
+            ViewModel.Plot = null!;
     }
 }

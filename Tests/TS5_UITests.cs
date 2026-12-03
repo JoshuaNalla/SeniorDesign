@@ -83,4 +83,26 @@ public class TS5_UITests : BunitContext
             Assert.DoesNotContain("active", cut.Find(coaching).ClassList);
         });
     }
+
+    // TC-5.5 (Unit): Verify Observation page includes sensor connect button, connected count,
+    // 5-sensor selector dropdown, all 6 graph options, and keeps the original 10-card layout.
+    [Fact]
+    public void ObservationPage_HasSensorControlsDropdownsAndOriginalCards()
+    {
+        var cut = Render<Observation>();
+
+        Assert.Equal(10, cut.FindAll(".observation-grid > .card").Count);
+        Assert.NotNull(cut.Find(".card.session .sensor-connect-btn"));
+        Assert.Contains("0 / 5", cut.Find(".card.session .sensor-count").TextContent);
+
+        var sensorOptions = cut.FindAll(".card.session select.sensor-select option");
+        Assert.Equal(5, sensorOptions.Count);
+
+        var graphOptions = cut.FindAll(".card.session select.graph-select option")
+            .Select(o => o.GetAttribute("value"))
+            .ToArray();
+        Assert.Equal(
+            new[] { "Roll", "Pitch", "Yaw", "AccelerationX", "AccelerationY", "AccelerationZ" },
+            graphOptions);
+    }
 }

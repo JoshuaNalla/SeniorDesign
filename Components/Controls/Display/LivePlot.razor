@@ -1,0 +1,120 @@
+﻿@using BlazorExpress.ChartJS
+@using SeniorDesign.Components.Controls.ViewModels
+
+<h2>@ViewModel.PlotName</h2>
+<LineChart @ref="lineChart" Width="600" Height="250" />
+
+@code {
+    [Parameter, EditorRequired]
+    public LivePlotViewModel ViewModel { get; set; } = default!;
+
+    private const int MAX_POINTS = 200;
+
+    private LineChart lineChart = default!;
+    private BlazorExpress.ChartJS.ChartData chartData = default!;
+    private LineChartOptions lineChartOptions = default!;
+    private LineChartDataset dataset = default!;
+
+    private readonly Lock dataLock = new();
+    private readonly Queue<double?> values = new();
+    private readonly Queue<string> labels = new();
+    private long sampleIndex = 0;
+    private bool isInitialized = false;
+    private int isRefreshing = 0;
+    private int refreshLogCount = 0;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) return;
+
+        dataset = new LineChartDataset
+        {
+            Label = ViewModel?.PlotName ?? "Data",
+            Data = new List<double?>(),
+            BorderWidth = 2,
+            PointRadius = new List<double> { 0 },
+        };
+
+        chartData = new BlazorExpress.ChartJS.ChartData
+        {
+            Labels = new List<string>(),
+            Datasets = new List<IChartDataset> { dataset }
+        };
+
+        lineChartOptions = new LineChartOptions
+        {
+            Responsive = true,
+            Interaction = new Interaction { Mode = InteractionMode.Index },
+            Scales = new Scales
+            {
+                
+            }
+        };
+
+        await lineChart.InitializeAsync(chartData, lineChartOptions);
+        isInitialized = true;
+    }
+
+    public void Refresh()
+    {
+        if (!isInitialized) return;
+        if (Interlocked.Exchange(ref isRefreshing, 1) == 1) return;
+
+        _ = InvokeAsync(RefreshInternalAsync);
+    }
+
+    private async Task RefreshInternalAsync()
+    {
+        try
+        {
+            List<string> labelSnapshot;
+            List<double?> valueSnapshot;
+
+            lock (dataLock)
+            {
+                labelSnapshot = [.. labels];
+                valueSnapshot = [.. values];
+            }
+
+            chartData.Labels = labelSnapshot;
+            dataset.Data = valueSnapshot;
+
+            int count = Interlocked.Increment(ref refreshLogCount);
+            if (count <= 3)
+                CrashLog.Write("LivePlot.RefreshInternal", $"UpdateAsync #{count} for {ViewModel?.PlotName} ({valueSnapshot.Count} pts)");
+
+            await lineChart.UpdateAsync(chartData, lineChartOptions);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error($"LivePlot.RefreshInternal({ViewModel?.PlotName})", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref isRefreshing, 0);
+        }
+    }
+
+    public void AddValue(double value)
+    {
+        lock (dataLock)
+        {
+            // Sizing not working.
+            // double max = lineChartOptions.Scales.Y.Max ?? 0;
+            // double min = lineChartOptions.Scales.Y.Min ?? 0;
+            // if (value > max)
+            //     lineChartOptions.Scales.Y.Max = value;
+            // else if (value < min)
+            //     lineChartOptions.Scales.Y.Min = value;
+
+            if (values.Count >= MAX_POINTS)
+            {
+                values.Dequeue();
+                labels.Dequeue();
+            }
+
+            values.Enqueue(value);
+            labels.Enqueue((++sampleIndex).ToString());
+        }
+    }
+}

@@ -31,6 +31,7 @@
          Because these files compile into this assembly, their `internal` classes are visible to the tests. -->
     <ItemGroup>
         <Compile Include="..\src\Utils.cs" Link="App\Utils.cs" />
+        <Compile Include="..\src\CrashLog.cs" Link="App\CrashLog.cs" />
         <Compile Include="..\src\VideoCollection\*.cs" Link="App\VideoCollection\%(Filename)%(Extension)" />
         <Compile Include="..\src\SensorCollection\**\*.cs" Link="App\SensorCollection\%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="..\src\ImageProcessing\*.cs" Link="App\ImageProcessing\%(Filename)%(Extension)" />

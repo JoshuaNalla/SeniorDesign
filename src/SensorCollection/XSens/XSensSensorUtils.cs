@@ -1,7 +1,4 @@
 ﻿using MovellaDotPcSdk;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace SeniorDesign.src.SensorCollection.XSens
 {
@@ -9,26 +6,43 @@ namespace SeniorDesign.src.SensorCollection.XSens
     {
         public static SensorDataPacket TransmutePacket(XsDataPacket? packet)
         {
+            try
+            {
             XsEuler? orientation = packet?.orientationEuler();
             XsVector? acceleration = packet?.freeAcceleration();
             Utils.ErrorIfNull(packet, orientation, acceleration);
 
+                Dictionary<string, double> data = [];
+                data.Add("Roll", orientation.roll());
+                data.Add("Pitch", orientation.pitch());
+                data.Add("Yaw", orientation.yaw());
+
+                data.Add("AccelerationX", acceleration.value(0));
+                data.Add("AccelerationY", acceleration.value(1));
+                data.Add("AccelerationZ", acceleration.value(2));
+
             return new SensorDataPacket
             {
-                SensorID = packet.deviceId()?.ToString() ?? string.Empty,
+                SensorID = packet.deviceId()?.toInt().ToString("X") ?? string.Empty,
                 SampleTime = XSensSensorUtils.DateTimeFromSensorTime(packet.estimatedTimeOfSampling().toTimeInfo()),
                 ArrivalTime = XSensSensorUtils.DateTimeFromSensorTime(packet.timeOfArrival().toTimeInfo()),
-                Roll = orientation.roll(),
-                Pitch = orientation.pitch(),
-                Yaw = orientation.yaw(),
-                AccelerationX = acceleration.value(0),
-                AccelerationY = acceleration.value(1),
-                AccelerationZ = acceleration.value(2)
+                Data = data
             };
+        }
+            catch (Exception ex)
+            {
+                CrashLog.Error("XSensSensorUtils.TransmutePacket", ex);
+                throw;
+            }
         }
 
         private static DateTime DateTimeFromSensorTime(XsTimeInfo timeinfo)
         {
+            try
+            {
+            if (timeinfo.m_year < 1 || timeinfo.m_month < 1 || timeinfo.m_month > 12 || timeinfo.m_day < 1 || timeinfo.m_day > 31)
+                return DateTime.UtcNow;
+
             DateTime time = new DateTime(
                 year: timeinfo.m_year,
                 month: timeinfo.m_month,
@@ -40,7 +54,13 @@ namespace SeniorDesign.src.SensorCollection.XSens
                 );
 
             long ticks = timeinfo.m_nano / 100;
-            return time.AddTicks( ticks );
+            return time.AddTicks(ticks);
+        }
+            catch (Exception ex)
+            {
+                CrashLog.Error("XSensSensorUtils.DateTimeFromSensorTime", ex);
+                return DateTime.UtcNow;
+            }
         }
     }
 }

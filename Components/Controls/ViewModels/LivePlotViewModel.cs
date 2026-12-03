@@ -1,4 +1,5 @@
 ﻿using SeniorDesign.Components.Controls.Display;
+using SeniorDesign.src.SensorCollection;
 
 namespace SeniorDesign.Components.Controls.ViewModels
 {
@@ -7,9 +8,13 @@ namespace SeniorDesign.Components.Controls.ViewModels
         public LivePlot Plot { get; set; }
         public string PlotName { get; set; }
 
+        /// <summary>Fixed y-axis range for this plot, or null to auto-scale.</summary>
+        public AxisRange? YRange { get; set; }
+
         public LivePlotViewModel(string plotName) : base()
         {
             PlotName = plotName;
+            YRange = SensorFieldRanges.For(plotName);
         }
     }
 }

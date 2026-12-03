@@ -43,7 +43,11 @@ public static class MauiProgram
         // Camera recording (Observation page, right column)
         builder.Services.AddSingleton(new VideoStorage(Path.Combine(FileSystem.AppDataDirectory, "Videos")));
         builder.Services.AddSingleton<ICameraController>(_ => CreateCameraController());
-        builder.Services.AddSingleton<RecordingSession>();
+        builder.Services.AddSingleton<IRecordedVideoStore, VideoRecordingStore>();
+        builder.Services.AddSingleton(sp => new RecordingSession(
+            sp.GetRequiredService<ICameraController>(),
+            sp.GetRequiredService<VideoStorage>(),
+            videoStore: sp.GetRequiredService<IRecordedVideoStore>()));
 
         // Create the SQLite database if it does not exist yet
         using (var context = new SeniorDesignContext())

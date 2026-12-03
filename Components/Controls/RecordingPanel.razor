@@ -42,11 +42,10 @@
         <div class="alert alert-danger rec-error" role="alert">@error</div>
     }
 
-    @if (Session.State == RecordingState.Saved && Session.SavedFileUrl is { } url)
+    @if (Session.State == RecordingState.Saved && Session.SavedFileName is { } savedName)
     {
-        <div class="recording-video">
-            <video @key="url" src="@url" controls preload="metadata"></video>
-            <div class="video-name" title="@Session.SavedFilePath">@Session.SavedFileName</div>
+        <div class="rec-status video-name" title="@Session.SavedFilePath">
+            <i class="bi bi-check-circle-fill text-success"></i> Saved: @savedName
         </div>
     }
 </div>

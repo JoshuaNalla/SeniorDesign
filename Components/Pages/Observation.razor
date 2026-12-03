@@ -1,9 +1,41 @@
 @page "/"
 @using SeniorDesign.Components.Controls
+@using SeniorDesign.src.VideoCollection
+@implements IDisposable
+@inject RecordingSession Session
 
 <div class="page-fill d-flex flex-column w-100 pt-2">
     <div class="observation-grid flex-grow-1 w-100">
-        <div class="card camera"></div>
+        <div class="card camera">
+            @if (Session.State == RecordingState.Saved && Session.SavedFileUrl is { } url)
+            {
+                <div class="camera-video">
+                    <video @key="url" src="@url" controls preload="metadata"></video>
+                    <div class="camera-video-name" title="@Session.SavedFilePath">@Session.SavedFileName</div>
+                </div>
+            }
+            else if (Session.State == RecordingState.Recording)
+            {
+                <div class="camera-placeholder">
+                    <i class="bi bi-record-circle text-danger"></i>
+                    <span>Recording in progress…</span>
+                </div>
+            }
+            else if (Session.State is RecordingState.Stopping or RecordingState.Saving)
+            {
+                <div class="camera-placeholder">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>Saving video from camera…</span>
+                </div>
+            }
+            else
+            {
+                <div class="camera-placeholder">
+                    <i class="bi bi-camera-video"></i>
+                    <span>No video recorded yet</span>
+                </div>
+            }
+        </div>
         <div class="card sensor-placement"></div>
 
         <div class="card mid-1"></div>
@@ -19,4 +51,21 @@
     </div>
 </div>
 
-@code { }
+@code {
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.LoadLatestSavedVideoAsync();
+    }
+
+    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+}

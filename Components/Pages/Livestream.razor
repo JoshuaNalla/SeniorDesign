@@ -1,0 +1,170 @@
+@page "/livestream"
+@using SeniorDesign.src.VideoCollection.Livestream
+@implements IDisposable
+@inject LivestreamSession Session
+
+<div class="page-fill d-flex flex-column w-100 pt-2">
+    <div class="livestream-grid flex-grow-1 w-100">
+        <div class="card stream-view">
+            @if (Session.PreviewPageUrl is { } preview)
+            {
+                <iframe class="stream-preview" src="@preview" title="Live preview" allow="autoplay"></iframe>
+            }
+            else if (Session.Phase == LivestreamPhase.Live)
+            {
+                <div class="stream-placeholder">
+                    <span class="live-badge"><span class="rec-dot"></span>LIVE</span>
+                    <span>@(Session.IsSimulated ? "Simulated stream: there is no video to show." : "No preview available.")</span>
+                </div>
+            }
+            else if (Session.SavedFileUrl is { } clip)
+            {
+                <div class="stream-clip">
+                    <div class="clip-caption">SD card copy of the last stream</div>
+                    <video @key="clip" src="@clip" controls preload="metadata"></video>
+                </div>
+            }
+            else
+            {
+                <div class="stream-placeholder">
+                    @if (IsBusy)
+                    {
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    }
+                    <span>@PhaseText</span>
+                </div>
+            }
+        </div>
+
+        <div class="card stream-controls">
+            <div class="livestream-panel">
+                <div class="panel-header">
+                    <span class="panel-title">GoPro Livestream</span>
+                    @if (Session.IsSimulated)
+                    {
+                        <span class="badge text-bg-warning simulated-badge">Simulated camera</span>
+                    }
+                </div>
+
+                <div class="selector-group">
+                    <label class="selector-label" for="ssid">Wi-Fi network</label>
+                    <input id="ssid" class="form-control form-control-sm ssid-input" @bind="ssid" disabled="@(!Session.CanStart)" placeholder="Network the camera and this PC share" />
+                </div>
+                <div class="selector-group">
+                    <label class="selector-label" for="wifi-password">Password</label>
+                    <input id="wifi-password" type="password" class="form-control form-control-sm password-input" @bind="password" disabled="@(!Session.CanStart)" />
+                </div>
+
+                <div class="start-row">
+                    <button class="btn btn-danger start-stream-btn" disabled="@(!Session.CanStart || string.IsNullOrWhiteSpace(ssid))" @onclick="StartAsync">
+                        @if (IsStarting)
+                        {
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        }
+                        Start Livestream
+                    </button>
+                    @if (Session.Phase is LivestreamPhase.Live)
+                    {
+                        <span class="live-badge" role="timer" aria-label="Time live">
+                            <span class="rec-dot"></span>LIVE @FormatElapsed(Session.Elapsed)
+                        </span>
+                    }
+                </div>
+
+                <button class="btn btn-outline-secondary stop-stream-btn" disabled="@(!Session.CanStop)" @onclick="StopAsync">
+                    <i class="bi bi-stop-fill"></i> Stop
+                </button>
+
+                <div class="phase-text">@PhaseText</div>
+
+                <div class="status-box">
+                    <div class="status-row">
+                        <span class="status-label">Camera</span>
+                        <span class="status-value camera-state">@Session.CameraState</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Saving to SD</span>
+                        <span class="badge sd-badge @(Session.CameraStatus?.IsSavingToSd == true ? "text-bg-success" : "text-bg-secondary")">
+                            @(Session.CameraStatus?.IsSavingToSd == true ? "Yes" : "No")
+                        </span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Bitrate</span>
+                        <span class="status-value bitrate">@(Session.CameraStatus is { BitrateKbps: > 0 } s ? $"{s.BitrateKbps} Kbps" : "–")</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Received</span>
+                        <span class="status-value received">@(Session.ServerStats is { } st ? $"{st.BytesReceived / 1_048_576.0:0.0} MB" : "–")</span>
+                    </div>
+                </div>
+
+                <div class="checks">
+                    <div class="panel-subtitle">Checks</div>
+                    @CheckRow("check-stream", "Stream reached this PC", Session.StreamCheck)
+                    @CheckRow("check-sd-saving", "Camera saving to SD", Session.SdSavingCheck)
+                    @CheckRow("check-sd-clip", "SD copy found", Session.SdClipCheck)
+                </div>
+
+                @if (Session.Error is { } error)
+                {
+                    <div class="alert alert-danger stream-error" role="alert">@error</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string ssid = Environment.GetEnvironmentVariable("COURTSIDE_LIVESTREAM_SSID") ?? "";
+    private string password = Environment.GetEnvironmentVariable("COURTSIDE_LIVESTREAM_PASSWORD") ?? "";
+
+    private bool IsStarting => Session.Phase is LivestreamPhase.StartingServer or LivestreamPhase.ConnectingCamera
+        or LivestreamPhase.JoiningWifi or LivestreamPhase.StartingStream;
+
+    private bool IsBusy => IsStarting || Session.Phase is LivestreamPhase.Stopping or LivestreamPhase.CheckingRecording;
+
+    private string PhaseText => Session.Phase switch
+    {
+        LivestreamPhase.Idle => "Not streaming.",
+        LivestreamPhase.StartingServer => "Starting the stream server…",
+        LivestreamPhase.ConnectingCamera => "Connecting to the camera over Bluetooth…",
+        LivestreamPhase.JoiningWifi => $"Putting the camera on \"{ssid}\"…",
+        LivestreamPhase.StartingStream => "Starting the stream…",
+        LivestreamPhase.Live => "Live.",
+        LivestreamPhase.Stopping => "Stopping…",
+        LivestreamPhase.CheckingRecording => "Looking for the SD card copy…",
+        LivestreamPhase.Finished => $"Stream ended after {FormatElapsed(Session.Elapsed)}.",
+        _ => Session.Phase.ToString(),
+    };
+
+    private RenderFragment CheckRow(string cssClass, string label, LivestreamCheck check) => __builder =>
+    {
+        if (check.Result == CheckResult.NotRun) return;
+        var (icon, color) = check.Result switch
+        {
+            CheckResult.Passed => ("bi-check-circle-fill", "text-success"),
+            CheckResult.Failed => ("bi-x-circle-fill", "text-danger"),
+            CheckResult.Skipped => ("bi-dash-circle", "text-secondary"),
+            _ => ("bi-hourglass-split", "text-secondary"),
+        };
+        <div class="check-row @cssClass" data-result="@check.Result">
+            <i class="bi @icon @color" aria-hidden="true"></i>
+            <div>
+                <div class="check-label">@label</div>
+                <div class="check-detail">@check.Detail</div>
+            </div>
+        </div>
+    };
+
+    protected override void OnInitialized() => Session.Changed += OnSessionChanged;
+
+    private Task StartAsync() => Session.StartAsync(ssid.Trim(), password);
+    private Task StopAsync() => Session.StopAsync();
+
+    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    internal static string FormatElapsed(TimeSpan t) =>
+        t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

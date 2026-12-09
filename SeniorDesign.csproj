@@ -79,6 +79,16 @@
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="10.0.120" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.14" />
         <PackageReference Include="BlazorExpress.ChartJS" Version="2.0.0" />
+        <PackageReference Include="Google.Protobuf" Version="3.36.2" />
+        <PackageReference Include="Grpc.Tools" Version="2.86.0">
+          <PrivateAssets>all</PrivateAssets>
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <!-- Open GoPro BLE messages (livestream setup). Generated into the OpenGopro namespace. -->
+    <ItemGroup>
+        <Protobuf Include="Protos\OpenGoPro\*.proto" ProtoRoot="Protos\OpenGoPro" GrpcServices="None" />
     </ItemGroup>
 
 	<ItemGroup>

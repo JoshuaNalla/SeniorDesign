@@ -18,6 +18,11 @@
         <PackageReference Include="bunit" Version="2.15.2" />
         <PackageReference Include="Emgu.CV" Version="5.0.0.6584" />
         <PackageReference Include="Emgu.CV.runtime.windows" Version="5.0.0.6584" Condition="$([MSBuild]::IsOSPlatform('windows'))" />
+        <PackageReference Include="Google.Protobuf" Version="3.36.2" />
+        <PackageReference Include="Grpc.Tools" Version="2.86.0">
+          <PrivateAssets>all</PrivateAssets>
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
         <PackageReference Include="xunit" Version="2.9.2" />
         <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
@@ -34,9 +39,10 @@
         <Compile Include="..\src\Utils.cs" Link="App\Utils.cs" />
         <Compile Include="..\src\CrashLog.cs" Link="App\CrashLog.cs" />
         <Compile Include="..\src\Settings.cs" Link="App\Settings.cs" />
-        <Compile Include="..\src\VideoCollection\*.cs" Link="App\VideoCollection\%(Filename)%(Extension)" />
+        <Compile Include="..\src\VideoCollection\**\*.cs" Link="App\VideoCollection\%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="..\src\SensorCollection\**\*.cs" Link="App\SensorCollection\%(RecursiveDir)%(Filename)%(Extension)" />
-        <Compile Include="..\src\ImageProcessing\*.cs" Link="App\ImageProcessing\%(Filename)%(Extension)" />
+        <Compile Include="..\src\ImageProcessing\**\*.cs" Link="App\ImageProcessing\%(RecursiveDir)%(Filename)%(Extension)" />
+        <Protobuf Include="..\Protos\OpenGoPro\*.proto" ProtoRoot="..\Protos\OpenGoPro" GrpcServices="None" Link="Protos\%(Filename)%(Extension)" />
         <Compile Include="..\Controllers\SensorController.cs" Link="App\Controllers\SensorController.cs" />
         <Compile Include="..\Components\Controls\ViewModels\*.cs" Link="Components\Controls\ViewModels\%(Filename)%(Extension)" />
     </ItemGroup>
@@ -48,6 +54,7 @@
         <Content Include="..\Components\Pages\Coaching.razor" Link="Components\Pages\Coaching.razor" />
         <Content Include="..\Components\Pages\Data.razor" Link="Components\Pages\Data.razor" />
         <Content Include="..\Components\Controls\RecordingPanel.razor" Link="Components\Controls\RecordingPanel.razor" />
+        <Content Include="..\Components\Pages\Livestream.razor" Link="Components\Pages\Livestream.razor" />
         <Content Include="..\Components\Controls\Display\LivePlot.razor" Link="Components\Controls\Display\LivePlot.razor" />
     </ItemGroup>
 

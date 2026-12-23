@@ -19,14 +19,12 @@ namespace SeniorDesign.Controllers
 
         public void Init(Action PageRefresh)
         {
-            CrashLog.Write("SensorController.Init", "Registering PageRefresh");
             this.PageRefresh -= PageRefresh;
             this.PageRefresh += PageRefresh;
         }
 
         public void Release(Action PageRefresh)
         {
-            CrashLog.Write("SensorController.Release", "Unregistering PageRefresh");
             this.PageRefresh -= PageRefresh;
         }
 
@@ -34,11 +32,9 @@ namespace SeniorDesign.Controllers
         {
             if (Interlocked.Exchange(ref isBound, 1) == 1)
             {
-                CrashLog.Write("SensorController.Bind", "Already bound; skipping duplicate Bind()");
                 return;
             }
 
-            CrashLog.Write("SensorController.Bind", "Bind loop starting");
             try
             {
                 await Update();
@@ -54,7 +50,6 @@ namespace SeniorDesign.Controllers
             }
             finally
             {
-                CrashLog.Write("SensorController.Bind", "Bind loop exited");
                 Interlocked.Exchange(ref isBound, 0);
             }
         }
@@ -68,7 +63,6 @@ namespace SeniorDesign.Controllers
             }
             catch (Exception ex)
             {
-                CrashLog.Error("SensorController.Update", ex);
                 throw;
             }
         }
@@ -82,7 +76,6 @@ namespace SeniorDesign.Controllers
                 {
                     if (!LivePlotGroups.TryGetValue(packet.SensorID, out Dictionary<SensorPacketField, LivePlotViewModel>? livePlotGroup))
                     {
-                        CrashLog.Write("SensorController.AddNewValues", $"Binding new plot group for SensorID={packet.SensorID}");
                         BindPlotGroup(packet.SensorID, packet.Data.Keys.ToList());
                         livePlotGroup = LivePlotGroups[packet.SensorID];
                     }
@@ -95,7 +88,6 @@ namespace SeniorDesign.Controllers
             }
             catch (Exception ex)
             {
-                CrashLog.Error("SensorController.AddNewValues", ex);
                 throw;
             }
         }

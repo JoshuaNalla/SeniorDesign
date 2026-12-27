@@ -57,66 +57,11 @@
     font-size: 1rem;
 }
 
-.sensor-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-    padding: 0.75rem 1rem 1rem;
-    border-top: 1px solid var(--card-border);
-}
-
-.sensor-connect-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    width: 100%;
-}
-
-.sensor-status-box {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.55rem 0.75rem;
-    border-radius: 8px;
-    background: var(--bs-body-bg);
-    border: 1px solid var(--card-border);
-}
-
-.sensor-count-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-}
-
-.sensor-status-label {
-    font-size: 0.85rem;
-    font-weight: 600;
-}
-
-.sensor-status-text {
-    font-size: 0.8rem;
-    color: var(--bs-secondary-color);
-}
-
 .sensor-error {
     margin: 0;
     padding: 0.5rem 0.75rem;
     font-size: 0.8rem;
     overflow-y: auto;
-}
-
-.selector-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-}
-
-.selector-label {
-    font-weight: 600;
-    font-size: 0.85rem;
-    margin: 0;
 }
 
 .graph-panel {
@@ -132,14 +77,20 @@
 
 .graph-header {
     display: flex;
-    align-items: baseline;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
 }
 
-.graph-subtitle {
-    font-size: 0.8rem;
-    color: var(--bs-secondary-color);
+.graph-selectors {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.graph-selectors .form-select {
+    width: auto;
+    max-width: 11rem;
 }
 
 .graph-body {
@@ -171,8 +122,8 @@
 .mid-3            { grid-area: mid3;    min-height: 120px; overflow: hidden; }
 .mid-5            { grid-area: mid5;    min-height: 120px; }
 .mid-6            { grid-area: mid6;    min-height: 120px; }
-.session          { grid-area: session; min-height: 0; overflow-y: auto; }
-.session-actions  { grid-area: actions; min-height: 120px; }
+.session          { grid-area: session; min-height: 0; overflow: hidden; }
+.session-actions  { grid-area: actions; min-height: 150px; overflow: hidden; }
 
 /* Responsive collapse on smaller screens */
 @media (max-width: 900px) {

@@ -1,0 +1,68 @@
+@* Bottom-left card: the placed sensors, in sticker order, with each one's connection state. *@
+@using SeniorDesign.Components.Controls.ViewModels
+@implements IDisposable
+
+<div class="sensor-list-panel">
+    <div class="panel-title">Sensors</div>
+
+    @if (Setup.Placed.Count == 0)
+    {
+        <div class="list-empty">No sensors placed yet.</div>
+    }
+    else
+    {
+        <ol class="sensor-list">
+            @foreach (var sensor in Setup.Placed)
+            {
+                <li class="sensor-row">
+                    <span class="sensor-number">@sensor.Number</span>
+                    <span class="sensor-spot">@sensor.Spot.Label</span>
+                    <span class="sensor-link @LinkCss(sensor.Link)">
+                        @if (sensor.Link == SensorLinkState.Connecting)
+                        {
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        }
+                        @LinkText(sensor.Link)
+                    </span>
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SessionSetup Setup { get; set; } = default!;
+
+    private SessionSetup? subscribed;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(subscribed, Setup)) return;
+        if (subscribed is not null) subscribed.Changed -= OnChanged;
+        subscribed = Setup;
+        Setup.Changed += OnChanged;
+    }
+
+    private static string LinkCss(SensorLinkState link) => link switch
+    {
+        SensorLinkState.Connecting => "connecting",
+        SensorLinkState.Connected => "connected",
+        SensorLinkState.Failed => "failed",
+        _ => "waiting",
+    };
+
+    private static string LinkText(SensorLinkState link) => link switch
+    {
+        SensorLinkState.Connecting => "Connecting",
+        SensorLinkState.Connected => "Connected",
+        SensorLinkState.Failed => "Not found",
+        _ => "Not connected",
+    };
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (subscribed is not null) subscribed.Changed -= OnChanged;
+    }
+}

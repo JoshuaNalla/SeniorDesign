@@ -84,21 +84,27 @@ public class TS5_UITests : BunitContext
         });
     }
 
-    // TC-5.5 (Unit): Verify Observation page includes sensor connect button, connected count,
-    // 5-sensor selector dropdown, all 6 graph options, and keeps the original 10-card layout.
+    // TC-5.5 (Unit): Verify the Observation page keeps its card layout, shows the body chart with a 1-5 sensor
+    // count in the session column, has Begin Session instead of Start Recording / Connect Sensors, and offers
+    // the 5-sensor and 6-graph selectors on the graph card.
     [Fact]
-    public void ObservationPage_HasSensorControlsDropdownsAndOriginalCards()
+    public void ObservationPage_HasPlacementBeginSessionAndGraphSelectors()
     {
         var cut = Render<Observation>();
 
         Assert.Equal(9, cut.FindAll(".observation-grid > .card").Count);
-        Assert.NotNull(cut.Find(".card.session .sensor-connect-btn"));
-        Assert.Contains("0 / 5", cut.Find(".card.session .sensor-count").TextContent);
+        Assert.Empty(cut.FindAll(".sensor-connect-btn"));
+        Assert.Empty(cut.FindAll(".recording-panel"));
+        Assert.Equal("Begin Session", cut.Find(".card.session-actions .action-btn").TextContent.Trim());
 
-        var sensorOptions = cut.FindAll(".card.session select.sensor-select option");
+        var countOptions = cut.FindAll(".card.session select.sensor-count-select option");
+        Assert.Equal(new[] { "1", "2", "3", "4", "5" }, countOptions.Select(o => o.GetAttribute("value")));
+        Assert.Equal(10, cut.FindAll(".card.session .body-svg .spot").Count);
+
+        var sensorOptions = cut.FindAll(".card.mid-3 select.sensor-select option");
         Assert.Equal(5, sensorOptions.Count);
 
-        var graphOptions = cut.FindAll(".card.session select.graph-select option")
+        var graphOptions = cut.FindAll(".card.mid-3 select.graph-select option")
             .Select(o => o.GetAttribute("value"))
             .ToArray();
         Assert.Equal(

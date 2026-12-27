@@ -1,0 +1,153 @@
+.session-start {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.75rem;
+    height: 100%;
+    padding: 0.85rem 1rem 1rem;
+}
+
+.session-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.panel-title {
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.session-status {
+    font-size: 0.8rem;
+    color: var(--bs-secondary-color);
+}
+
+.session-status.live {
+    color: var(--bs-success);
+    font-weight: 600;
+}
+
+/* Progress bar: a thin track with the three dots sitting on it. */
+.steps-wrap {
+    position: relative;
+    padding: 0 0.25rem;
+}
+
+.track {
+    position: absolute;
+    /* Run between the centres of the first and last dots. */
+    top: calc(0.5rem - 2px);
+    left: calc(0.25rem + 2rem);
+    right: calc(0.25rem + 2rem);
+    height: 4px;
+    border-radius: 2px;
+    background: var(--card-border);
+    overflow: hidden;
+}
+
+.track-fill {
+    height: 100%;
+    background: var(--bs-success);
+    transition: width 0.35s ease;
+}
+
+.steps {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    width: 4rem;
+}
+
+.dot {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    border: 2px solid var(--bs-success);
+    background: var(--card-bg, var(--bs-body-bg));
+    opacity: 0.45;
+    transition: background-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+}
+
+.step-label {
+    font-size: 0.72rem;
+    color: var(--bs-secondary-color);
+    white-space: nowrap;
+}
+
+/* Starting: the dot pulses until the step comes on. */
+.step.connecting .dot {
+    opacity: 1;
+    animation: dot-pulse 1s ease-in-out infinite;
+}
+
+.step.on .dot {
+    opacity: 1;
+    background: var(--bs-success);
+    box-shadow: 0 0 0 3px rgba(var(--bs-success-rgb), 0.25), 0 0 8px rgba(var(--bs-success-rgb), 0.6);
+}
+
+.step.on .step-label {
+    color: var(--bs-body-color);
+    font-weight: 600;
+}
+
+.step.failed .dot {
+    opacity: 1;
+    border-color: var(--bs-danger);
+    background: var(--bs-danger);
+}
+
+.step.failed .step-label {
+    color: var(--bs-danger);
+}
+
+@keyframes dot-pulse {
+    0%, 100% { background: transparent; box-shadow: 0 0 0 0 rgba(var(--bs-success-rgb), 0.5); }
+    50%      { background: rgba(var(--bs-success-rgb), 0.55); box-shadow: 0 0 0 4px rgba(var(--bs-success-rgb), 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .step.connecting .dot { animation: none; background: rgba(var(--bs-success-rgb), 0.55); }
+    .track-fill { transition: none; }
+}
+
+/* Buttons span the whole card. With two buttons (Back/Cancel + Next), the main one takes the extra room. */
+.action-row {
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    flex: 0 0 auto;
+    font-weight: 600;
+}
+
+.action-btn.primary {
+    flex: 1 1 auto;
+}
+
+/* The record symbol on Start Recording. */
+.record-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--bs-danger);
+    box-shadow: 0 0 0 2px #fff;
+}

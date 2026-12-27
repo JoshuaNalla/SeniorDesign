@@ -84,9 +84,10 @@ public class TS5_UITests : BunitContext
         });
     }
 
-    // TC-5.5 (Unit): Verify the Observation page keeps its card layout, shows the body chart with a 1-5 sensor
-    // count in the session column, has Begin Session instead of Start Recording / Connect Sensors, and offers
-    // the 5-sensor and 6-graph selectors on the graph card.
+    // TC-5.5 (Unit): Verify the Observation page keeps its card layout, shows the body chart in the session
+    // column with no sensor count to choose (the connected sensors decide it), has Begin Session instead of
+    // Start Recording / Connect Sensors, and offers the sensor and 6-graph selectors on the graph card, with
+    // no sensors to pick before any connect.
     [Fact]
     public void ObservationPage_HasPlacementBeginSessionAndGraphSelectors()
     {
@@ -97,12 +98,12 @@ public class TS5_UITests : BunitContext
         Assert.Empty(cut.FindAll(".recording-panel"));
         Assert.Equal("Begin Session", cut.Find(".card.session-actions .action-btn").TextContent.Trim());
 
-        var countOptions = cut.FindAll(".card.session select.sensor-count-select option");
-        Assert.Equal(new[] { "1", "2", "3", "4", "5" }, countOptions.Select(o => o.GetAttribute("value")));
+        Assert.Empty(cut.FindAll(".card.session select"));
         Assert.Equal(10, cut.FindAll(".card.session .body-svg .spot").Count);
 
-        var sensorOptions = cut.FindAll(".card.mid-3 select.sensor-select option");
-        Assert.Equal(5, sensorOptions.Count);
+        var sensorSelect = cut.Find(".card.mid-3 select.sensor-select");
+        Assert.True(sensorSelect.HasAttribute("disabled"));
+        Assert.Equal("No sensors", sensorSelect.QuerySelector("option")!.TextContent.Trim());
 
         var graphOptions = cut.FindAll(".card.mid-3 select.graph-select option")
             .Select(o => o.GetAttribute("value"))

@@ -3,36 +3,39 @@ using Bunit;
 using SeniorDesign.Components.Controls;
 using SeniorDesign.Components.Controls.ViewModels;
 
-// TS-12: The Observation page's session setup: sensor count, placing sensors on the body chart, and the
-// Begin Session progress bar (Placement, Connect, Calibrate, Live). Connect and Calibrate are simulated here.
+// TS-12: The Observation page's session setup: the Begin Session progress bar (Connect, Placement, Calibrate,
+// Live), where the sensors that connect decide how many there are, and placing them on the body chart.
+// The camera and sensors are simulated here.
 [Trait("Suite", "TS-12")]
 public class TS12_SessionSetupTests : BunitContext
 {
-    private static SessionSetup StartedSetup(int count = 3)
+    // A setup past Connect with this many sensors found, ready to place them.
+    private static SessionSetup PlacingSetup(int connected = 3)
     {
         var setup = new SessionSetup();
         setup.Begin();
-        setup.SetSensorCount(count);
+        setup.SetConnectedSensors(connected);
+        setup.CompleteStep();   // Connect done, now on Placement
         return setup;
     }
 
-    // TC-12.1 (Unit): Verify that nothing can be placed before Begin Session.
+    // TC-12.1 (Unit): Verify that nothing can be placed, and no count set, before Begin Session.
     [Fact]
     public void Placement_IsLockedUntilBegin()
     {
         var setup = new SessionSetup();
         setup.ToggleSpot("chest");
-        setup.SetSensorCount(5);
+        setup.SetConnectedSensors(5);
 
         Assert.Empty(setup.Placed);
-        Assert.Equal(SessionSetup.DefaultSensorCount, setup.SensorCount);
+        Assert.Equal(0, setup.SensorCount);
     }
 
-    // TC-12.2 (Unit): Verify that exactly the chosen number of sensors can be placed, numbered in placement order.
+    // TC-12.2 (Unit): Verify that exactly as many sensors as connected can be placed, numbered in placement order.
     [Fact]
-    public void Placement_StopsAtTheChosenCount()
+    public void Placement_StopsAtTheConnectedCount()
     {
-        var setup = StartedSetup(2);
+        var setup = PlacingSetup(2);
         setup.ToggleSpot("r-wrist");
         setup.ToggleSpot("chest");
         setup.ToggleSpot("pelvis");   // a third one is ignored
@@ -41,11 +44,12 @@ public class TS12_SessionSetupTests : BunitContext
         Assert.Equal(new[] { ("r-wrist", 1), ("chest", 2) }, setup.Placed.Select(p => (p.Spot.Id, p.Number)));
     }
 
-    // TC-12.3 (Unit): Verify that removing a sensor renumbers the rest, and lowering the count drops the latest ones.
+    // TC-12.3 (Unit): Verify that removing a sensor renumbers the rest, and a rescan that finds fewer sensors
+    // drops the latest placements when Connect completes.
     [Fact]
-    public void Placement_RemoveRenumbersAndLowerCountTrims()
+    public void Placement_RemoveRenumbersAndFewerSensorsTrims()
     {
-        var setup = StartedSetup(3);
+        var setup = PlacingSetup(3);
         setup.ToggleSpot("r-wrist");
         setup.ToggleSpot("chest");
         setup.ToggleSpot("pelvis");
@@ -53,30 +57,40 @@ public class TS12_SessionSetupTests : BunitContext
         setup.ToggleSpot("r-wrist");   // remove sensor 1
         Assert.Equal(new[] { ("chest", 1), ("pelvis", 2) }, setup.Placed.Select(p => (p.Spot.Id, p.Number)));
 
-        setup.SetSensorCount(1);
+        setup.BackToConnect();
+        setup.SetConnectedSensors(1);
+        Assert.Equal(2, setup.Placed.Count);   // not trimmed while the scan may still find more
+        setup.CompleteStep();
         Assert.Equal(new[] { "chest" }, setup.Placed.Select(p => p.Spot.Id));
     }
 
-    // TC-12.4 (Unit): Verify that the sensor count is limited to 1-5.
+    // TC-12.4 (Unit): Verify that the connected count is limited to 0-5, and only set on the Connect step.
     [Fact]
-    public void SensorCount_IsClampedToOneThroughFive()
+    public void SensorCount_IsClampedAndOnlySetWhileConnecting()
     {
-        var setup = StartedSetup();
-        setup.SetSensorCount(9);
+        var setup = new SessionSetup();
+        setup.Begin();
+        setup.SetConnectedSensors(9);
         Assert.Equal(5, setup.SensorCount);
-        setup.SetSensorCount(0);
-        Assert.Equal(1, setup.SensorCount);
+        setup.SetConnectedSensors(-1);
+        Assert.Equal(0, setup.SensorCount);
+
+        setup.SetConnectedSensors(2);
+        setup.CompleteStep();          // on Placement now
+        setup.SetConnectedSensors(4);  // ignored
+        Assert.Equal(2, setup.SensorCount);
     }
 
-    // TC-12.5 (Component): Verify that Next stays disabled until every sensor is placed, and clicking spots on
-    // the body chart places them.
+    // TC-12.5 (Component): Verify that Next stays disabled until every connected sensor is placed, clicking spots
+    // on the body chart places them, and the page offers no way to choose the count.
     [Fact]
     public void NextIsEnabledOnlyWhenAllSensorsArePlaced()
     {
-        var setup = StartedSetup(2);
+        var setup = PlacingSetup(2);
         var chart = Render<SensorPlacementPanel>(p => p.Add(x => x.Setup, setup));
         var panel = Render<SessionStartPanel>(p => p.Add(x => x.Setup, setup));
 
+        Assert.Empty(chart.FindAll("select"));
         Assert.True(Button(panel, "Next").HasAttribute("disabled"));
 
         chart.Find(".spot[aria-label='Right wrist']").Click();
@@ -87,31 +101,33 @@ public class TS12_SessionSetupTests : BunitContext
         Assert.Equal(2, chart.FindAll(".spot.placed").Count);
     }
 
-    // TC-12.6 (Component): Verify the whole flow with simulated hardware: Begin, place, Next connects the camera
-    // and every sensor, Calibrate leads to Start Recording, which goes Live with all four dots lit, and End
-    // Session resets the dots.
+    // TC-12.6 (Component): Verify the whole flow with simulated hardware: Begin connects the camera and finds the
+    // sensors, the list shows one row per sensor found, placing them all enables Next, Calibrate leads to Start
+    // Recording, which goes Live with all four dots lit, and End Session resets the dots.
     [Fact]
-    public void FullFlow_BeginPlaceConnectCalibrateLiveEnd()
+    public void FullFlow_BeginConnectPlaceCalibrateLiveEnd()
     {
         var setup = new SessionSetup();
         var panel = Render<SessionStartPanel>(p => p
             .Add(x => x.Setup, setup)
             .Add(x => x.CalibrationSeconds, 0)
             .Add(x => x.ConnectCamera, _ => Task.FromResult(true))
-            .Add(x => x.ConnectSensor, (_, _) => Task.FromResult(true))
+            .Add(x => x.ConnectSensors, _ => Task.FromResult(2))
             .Add(x => x.StartRecording, _ => Task.FromResult(true)));
         var list = Render<SensorListPanel>(p => p.Add(x => x.Setup, setup));
 
         Button(panel, "Begin Session").Click();
-        Assert.Equal(SetupStep.Placement, setup.Step);
-        setup.SetSensorCount(2);
+        panel.WaitForAssertion(() => Assert.Equal(SetupStep.Placement, setup.Step));
+        Assert.Equal(2, setup.SensorCount);
+        list.WaitForAssertion(() => Assert.Equal(2, list.FindAll(".sensor-row").Count));
+        Assert.Equal(2, list.FindAll(".sensor-spot.unplaced").Count);
+
         setup.ToggleSpot("r-wrist");
         setup.ToggleSpot("chest");
+        list.WaitForAssertion(() => Assert.Empty(list.FindAll(".sensor-spot.unplaced")));
 
         Button(panel, "Next").Click();
-        panel.WaitForAssertion(() => Assert.Equal(SetupStep.Calibrate, setup.Step));
-        Assert.All(setup.Placed, p => Assert.Equal(SensorLinkState.Connected, p.Link));
-        list.WaitForAssertion(() => Assert.Equal(2, list.FindAll(".sensor-link.connected").Count));
+        Assert.Equal(SetupStep.Calibrate, setup.Step);
 
         Button(panel, "Calibrate").Click();
         panel.WaitForAssertion(() => Assert.True(setup.IsReadyToRecord));
@@ -128,24 +144,47 @@ public class TS12_SessionSetupTests : BunitContext
         Assert.Equal(2, setup.Placed.Count);   // placements are kept for next time
     }
 
-    // TC-12.7 (Component): Verify that a sensor that can't be found marks its row and the Connect step failed and offers Retry.
+    // TC-12.7 (Component): Verify that finding no sensors fails the Connect step and offers Retry, and that
+    // Retry scans again and moves on once sensors are found.
     [Fact]
-    public void ConnectFailure_ShowsFailedSensorAndRetry()
+    public void NoSensorsFound_FailsConnectAndRetryScansAgain()
     {
-        var setup = StartedSetup(2);
-        setup.ToggleSpot("r-wrist");
-        setup.ToggleSpot("chest");
+        var setup = new SessionSetup();
+        var found = 0;
         var panel = Render<SessionStartPanel>(p => p
             .Add(x => x.Setup, setup)
             .Add(x => x.ConnectCamera, _ => Task.FromResult(true))
-            .Add(x => x.ConnectSensor, (s, _) => Task.FromResult(s.Number != 2)));
+            .Add(x => x.ConnectSensors, _ => Task.FromResult(found)));
 
-        Button(panel, "Next").Click();
+        Button(panel, "Begin Session").Click();
 
         panel.WaitForAssertion(() => Assert.Equal(StepStatus.Failed, setup.StatusOf(SetupStep.Connect)));
-        Assert.Equal(SensorLinkState.Failed, setup.Placed[1].Link);
-        Assert.NotNull(Button(panel, "Retry"));
         Assert.Single(panel.FindAll(".step.failed"));
+
+        found = 3;
+        Button(panel, "Retry").Click();
+        panel.WaitForAssertion(() => Assert.Equal(SetupStep.Placement, setup.Step));
+        Assert.Equal(3, setup.SensorCount);
+    }
+
+    // TC-12.8 (Component): Verify that Scan Again on the Placement step goes back to Connect and uses the new count.
+    [Fact]
+    public void ScanAgain_UpdatesTheSensorCount()
+    {
+        var setup = new SessionSetup();
+        var found = 2;
+        var panel = Render<SessionStartPanel>(p => p
+            .Add(x => x.Setup, setup)
+            .Add(x => x.ConnectCamera, _ => Task.FromResult(true))
+            .Add(x => x.ConnectSensors, _ => Task.FromResult(found)));
+
+        Button(panel, "Begin Session").Click();
+        panel.WaitForAssertion(() => Assert.Equal(2, setup.SensorCount));
+
+        found = 4;
+        Button(panel, "Scan Again").Click();
+        panel.WaitForAssertion(() => Assert.Equal(SetupStep.Placement, setup.Step));
+        Assert.Equal(4, setup.SensorCount);
     }
 
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<SessionStartPanel> panel, string text) =>

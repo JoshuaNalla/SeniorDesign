@@ -1,5 +1,5 @@
-@* Bottom-right card: the session progress bar (Placement, Connect, Calibrate, Live) and the buttons that
-   move through it. The Observation page passes the real camera and sensor calls; any left out
+@* Bottom-right card: the session progress bar (Connect, Placement, Calibrate, Live) and the buttons that
+   move through it. Connect comes first: the sensors found decide how many the user places. The Observation page passes the real camera and sensor calls; any left out
    (as in the component tests) are simulated. *@
 @using SeniorDesign.Components.Controls.ViewModels
 @implements IDisposable
@@ -51,14 +51,9 @@
                 }
             </button>
         }
-        else if (Setup.Step == SetupStep.Placement)
-        {
-            <button class="btn btn-outline-secondary action-btn" @onclick="End">Cancel</button>
-            <button class="btn btn-success action-btn primary" disabled="@(!Setup.PlacementComplete)" @onclick="ConnectAsync">Next</button>
-        }
         else if (Setup.Step == SetupStep.Connect)
         {
-            <button class="btn btn-outline-secondary action-btn" @onclick="BackToPlacement">Back</button>
+            <button class="btn btn-outline-secondary action-btn" @onclick="End">Cancel</button>
             @if (Setup.StatusOf(SetupStep.Connect) == StepStatus.Failed)
             {
                 <button class="btn btn-success action-btn primary" @onclick="ConnectAsync">Retry</button>
@@ -70,6 +65,12 @@
                     <span>Connecting…</span>
                 </button>
             }
+        }
+        else if (Setup.Step == SetupStep.Placement)
+        {
+            <button class="btn btn-outline-secondary action-btn" @onclick="End">Cancel</button>
+            <button class="btn btn-outline-secondary action-btn" @onclick="ScanAgainAsync">Scan Again</button>
+            <button class="btn btn-success action-btn primary" disabled="@(!Setup.PlacementComplete)" @onclick="Setup.CompleteStep">Next</button>
         }
         else if (Setup.Step == SetupStep.Calibrate)
         {
@@ -94,8 +95,12 @@
     /// <summary>Connects the camera. Null = simulated.</summary>
     [Parameter] public Func<CancellationToken, Task<bool>>? ConnectCamera { get; set; }
 
-    /// <summary>Connects one placed sensor. Null = simulated.</summary>
-    [Parameter] public Func<PlacedSensor, CancellationToken, Task<bool>>? ConnectSensor { get; set; }
+    /// <summary>
+    /// Scans for sensors and connects every one it finds; returns how many are connected. That number is
+    /// how many the user places. It may also call <see cref="SessionSetup.SetConnectedSensors"/> as sensors
+    /// arrive, to show them in the list during the scan. Null = simulated.
+    /// </summary>
+    [Parameter] public Func<CancellationToken, Task<int>>? ConnectSensors { get; set; }
 
     /// <summary>Calibrates the sensors while the player stands still. Null = simulated.</summary>
     [Parameter] public Func<CancellationToken, Task<bool>>? Calibrate { get; set; }
@@ -118,9 +123,11 @@
 
     private string StatusText => !Setup.IsStarted ? "Not started" : Setup.Step switch
     {
-        SetupStep.Placement => "Place the sensors on the body chart",
-        SetupStep.Connect when Setup.StatusOf(SetupStep.Connect) == StepStatus.Failed => "Couldn't connect everything",
-        SetupStep.Connect => cameraConnected ? "Connecting sensors…" : "Connecting camera…",
+        SetupStep.Connect when Setup.StatusOf(SetupStep.Connect) == StepStatus.Failed =>
+            cameraConnected ? "No sensors found" : "Couldn't connect the camera",
+        SetupStep.Connect when !cameraConnected => "Connecting camera…",
+        SetupStep.Connect => Setup.SensorCount == 0 ? "Searching for sensors…" : $"Searching for sensors… {Setup.SensorCount} found",
+        SetupStep.Placement => $"Place the {Setup.SensorCount} sensor{(Setup.SensorCount == 1 ? "" : "s")} on the body chart",
         SetupStep.Calibrate when countdown is not null => "Calibrating, hold still",
         SetupStep.Calibrate => "Put the sensors on, then calibrate",
         SetupStep.Live when Setup.IsLive => "Live · recording",
@@ -149,12 +156,13 @@
         Setup.Changed += OnChanged;
     }
 
-    private void Begin()
+    private Task Begin()
     {
         CancelWork();
         cameraConnected = false;
         recordingFailed = false;
         Setup.Begin();
+        return ConnectAsync();
     }
 
     private async Task End()
@@ -169,45 +177,41 @@
     private void BackToPlacement()
     {
         CancelWork();
-        cameraConnected = false;
         Setup.BackToPlacement();
     }
 
+    // Placement's Scan Again: back to Connect to pick up sensors switched on since (or drop ones switched off).
+    private Task ScanAgainAsync()
+    {
+        CancelWork();
+        cameraConnected = false;
+        Setup.BackToConnect();
+        return ConnectAsync();
+    }
+
+    // The Connect step: the camera, then a scan. Whatever sensors connect is how many the user places.
     private async Task ConnectAsync()
     {
-        if (Setup.Step == SetupStep.Placement)
-        {
-            if (!Setup.PlacementComplete) return;
-            Setup.CompleteStep();   // Placement done, now on Connect
-        }
-        else
-        {
-            Setup.BackToPlacement();   // Retry: reset the Connect step and links, then run it again
-            Setup.CompleteStep();
-        }
+        if (Setup.Step != SetupStep.Connect) return;
+        if (Setup.StatusOf(SetupStep.Connect) == StepStatus.Failed) Setup.BackToConnect();   // Retry
 
         var ct = NewToken();
         try
         {
             cameraConnected = await (ConnectCamera ?? SimulateCameraAsync)(ct);
             if (!cameraConnected) { Setup.FailStep(); return; }
+            Setup.SetConnectedSensors(0);
             StateHasChanged();
 
-            var allConnected = true;
-            foreach (var sensor in Setup.Placed.ToList())
-            {
-                Setup.SetLink(sensor.Number, SensorLinkState.Connecting);
-                var ok = await (ConnectSensor ?? SimulateSensorAsync)(sensor, ct);
-                Setup.SetLink(sensor.Number, ok ? SensorLinkState.Connected : SensorLinkState.Failed);
-                allConnected &= ok;
-            }
+            var found = await (ConnectSensors ?? SimulateSensorsAsync)(ct);
+            Setup.SetConnectedSensors(found);
 
-            if (allConnected) Setup.CompleteStep();   // now on Calibrate
+            if (Setup.SensorCount > 0) Setup.CompleteStep();   // now on Placement
             else Setup.FailStep();
         }
         catch (OperationCanceledException)
         {
-            // Back, Cancel or leaving the page while connecting.
+            // Cancel or leaving the page while connecting.
         }
     }
 
@@ -290,10 +294,16 @@
         return true;
     }
 
-    private static async Task<bool> SimulateSensorAsync(PlacedSensor sensor, CancellationToken ct)
+    private const int SimulatedSensorCount = 3;
+
+    private async Task<int> SimulateSensorsAsync(CancellationToken ct)
     {
-        await Task.Delay(Random.Shared.Next(400, 900), ct);
-        return true;
+        for (var n = 1; n <= SimulatedSensorCount; n++)
+        {
+            await Task.Delay(Random.Shared.Next(400, 900), ct);
+            Setup.SetConnectedSensors(n);
+        }
+        return SimulatedSensorCount;
     }
 
     private static Task<bool> SimulateCalibrationAsync(CancellationToken ct) => Task.FromResult(true);

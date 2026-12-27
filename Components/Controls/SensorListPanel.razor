@@ -1,29 +1,34 @@
-@* Bottom-left card: the placed sensors, in sticker order, with each one's connection state. *@
+@* Bottom-left card: one row per connected sensor, in sticker order, with where it was placed. *@
 @using SeniorDesign.Components.Controls.ViewModels
 @implements IDisposable
 
 <div class="sensor-list-panel">
     <div class="panel-title">Sensors</div>
 
-    @if (Setup.Placed.Count == 0)
+    @if (Setup.SensorCount == 0)
     {
-        <div class="list-empty">No sensors placed yet.</div>
+        <div class="list-empty">
+            @if (Searching)
+            {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span>Searching for sensors…</span>
+            }
+            else
+            {
+                <span>No sensors connected yet.</span>
+            }
+        </div>
     }
     else
     {
         <ol class="sensor-list">
-            @foreach (var sensor in Setup.Placed)
+            @for (var n = 1; n <= Setup.SensorCount; n++)
             {
+                var placed = Setup.SensorNumbered(n);
                 <li class="sensor-row">
-                    <span class="sensor-number">@sensor.Number</span>
-                    <span class="sensor-spot">@sensor.Spot.Label</span>
-                    <span class="sensor-link @LinkCss(sensor.Link)">
-                        @if (sensor.Link == SensorLinkState.Connecting)
-                        {
-                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                        }
-                        @LinkText(sensor.Link)
-                    </span>
+                    <span class="sensor-number">@n</span>
+                    <span class="sensor-spot @(placed is null ? "unplaced" : "")">@(placed?.Spot.Label ?? "Not placed")</span>
+                    <span class="sensor-link connected">Connected</span>
                 </li>
             }
         </ol>
@@ -43,21 +48,8 @@
         Setup.Changed += OnChanged;
     }
 
-    private static string LinkCss(SensorLinkState link) => link switch
-    {
-        SensorLinkState.Connecting => "connecting",
-        SensorLinkState.Connected => "connected",
-        SensorLinkState.Failed => "failed",
-        _ => "waiting",
-    };
-
-    private static string LinkText(SensorLinkState link) => link switch
-    {
-        SensorLinkState.Connecting => "Connecting",
-        SensorLinkState.Connected => "Connected",
-        SensorLinkState.Failed => "Not found",
-        _ => "Not connected",
-    };
+    private bool Searching => Setup.IsStarted && Setup.Step == SetupStep.Connect
+                              && Setup.StatusOf(SetupStep.Connect) == StepStatus.Active;
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 

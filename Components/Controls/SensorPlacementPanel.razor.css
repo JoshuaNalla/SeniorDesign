@@ -30,23 +30,6 @@
     font-weight: 600;
 }
 
-.count-row {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-}
-
-.selector-label {
-    font-weight: 600;
-    font-size: 0.85rem;
-    margin: 0;
-}
-
-.sensor-count-select {
-    width: auto;
-    min-width: 4.5rem;
-}
-
 .placement-hint {
     font-size: 0.8rem;
     color: var(--bs-secondary-color);

@@ -39,8 +39,9 @@ internal interface ISensorProcessor : IDisposable
     public Task<bool> EndDataLivestreamAsync();
 
     /// <summary>
-    /// Calibrate the streaming sensors while the player stands still: resets each sensor's heading
-    /// so the current pose becomes zero. Returns false if no sensor is streaming or any reset fails.
+    /// Calibrate the streaming sensors while the player stands still: resets each sensor's heading,
+    /// so yaw reads zero in the current pose. Roll and pitch are not zeroed (they stay relative to
+    /// gravity). Returns false if no sensor is streaming or any reset fails.
     /// </summary>
     public Task<bool> CalibrateAsync();
 

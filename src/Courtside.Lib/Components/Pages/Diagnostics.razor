@@ -1,0 +1,160 @@
+@page "/diagnostics"
+@using SeniorDesign.Components.Controls.Display
+@using SeniorDesign.Sensors
+@using SeniorDesign.Services
+@implements IDisposable
+@inject ISensorProcessor SensorProcessor
+@inject SensorPlotService SensorPlotService
+@inject IImageProcessor ImageProcessor
+
+<h2>Diagnostics</h2>
+<p class="text-muted small">Diagnostic log: <code>@CrashLog.LogPath</code></p>
+
+<div class="row mb-2">
+    <div class="col-md-6">
+        <input class="form-control" @bind="videoPath" placeholder="Path to video file (.mp4 / .avi)" />
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-primary" @onclick="DoImageProcessing">Measure Ball Speed</button>
+    </div>
+    <div class="col-auto d-flex align-items-center">
+        <span>Velocity: @velocity</span>
+    </div>
+</div>
+<div class="row">
+    <div class="col">
+        <button class="btn btn-primary" @onclick="DoSensorConnection">Do Sensor Connection</button>
+    </div>
+    <div class="col">
+        <span>Connected: @((isConnected ? $"Connected ({connectedCount})" : connectedCount > 0 ? $"Connecting... ({connectedCount})" : "Not Connected"))</span>
+    </div>
+</div>
+<div class="row">
+    <div class="col">
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <pre class="alert alert-danger">@errorMessage</pre>
+        }
+        <ErrorBoundary>
+            <ChildContent>
+                @foreach (var livePlotGroup in SensorPlotService.LivePlotGroups.Values)
+                {
+                    foreach (var livePlot in livePlotGroup.Values)
+                    {
+                        <LivePlot @key="livePlot" ViewModel="@livePlot" @ref="livePlot.Plot"></LivePlot>
+                    }
+                }
+            </ChildContent>
+            <ErrorContent Context="ex">
+                <pre class="alert alert-danger">@ex.ToString()</pre>
+            </ErrorContent>
+        </ErrorBoundary>
+    </div>
+</div>
+<div class="row">
+    <div class="col">
+        <NumberBox></NumberBox>
+    </div>
+</div>
+
+@code {
+    private string videoPath = string.Empty;
+    private double velocity = 0.0;
+
+    private void DoImageProcessing()
+    {
+        errorMessage = null;
+        if (string.IsNullOrWhiteSpace(videoPath) || !File.Exists(videoPath))
+        {
+            errorMessage = "Enter a valid video file path.";
+            return;
+        }
+
+        using var capture = new VideoCapture(videoPath);
+        velocity = ImageProcessor.GetBallSpeed(capture);
+    }
+
+    private bool isConnected = false;
+    private int connectedCount = 0;
+    private string? errorMessage;
+
+    private async Task DoSensorConnection()
+    {
+        CrashLog.Write("Diagnostics.DoSensorConnection", "Button clicked");
+        errorMessage = null;
+        connectedCount = 0;
+        isConnected = false;
+        try
+        {
+            CrashLog.Write("Diagnostics.DoSensorConnection", "Calling ConnectNearbySensorsAsync");
+            isConnected = await SensorProcessor.ConnectNearbySensorsAsync();
+            CrashLog.Write("Diagnostics.DoSensorConnection", $"ConnectNearbySensorsAsync returned {isConnected}");
+            bool started = await SensorProcessor.BeginDataLivestreamAsync();
+            CrashLog.Write("Diagnostics.DoSensorConnection", $"BeginDataLivestreamAsync returned {started}");
+            await SensorPlotService.Bind();
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Test.DoSensorConnection", ex);
+            errorMessage = ex.ToString();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OnSensorConnected(string key)
+    {
+        try
+        {
+            CrashLog.Write("Test.OnSensorConnected", $"Sensor connected: {key}");
+            connectedCount++;
+            _ = InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Test.OnSensorConnected", ex);
+        }
+    }
+
+    private void Refresh()
+    {
+        try
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Test.Refresh", ex);
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            CrashLog.Write("Diagnostics.OnAfterRender", "firstRender");
+            SensorProcessor.SensorConnected += OnSensorConnected;
+            SensorPlotService.Init(Refresh);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Diagnostics.OnAfterRender", ex);
+            errorMessage = ex.ToString();
+        }
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            CrashLog.Write("Diagnostics.Dispose", "Disposing Diagnostics page");
+            SensorProcessor.SensorConnected -= OnSensorConnected;
+            SensorPlotService.Release(Refresh);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Diagnostics.Dispose", ex);
+        }
+    }
+}

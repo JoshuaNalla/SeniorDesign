@@ -1,0 +1,60 @@
+@* Bottom-left card: one row per connected sensor, in sticker order, with where it was placed. *@
+@using SeniorDesign.Components.Controls.ViewModels
+@implements IDisposable
+
+<div class="sensor-list-panel">
+    <div class="panel-title">Sensors</div>
+
+    @if (Setup.SensorCount == 0)
+    {
+        <div class="list-empty">
+            @if (Searching)
+            {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span>Searching for sensors…</span>
+            }
+            else
+            {
+                <span>No sensors connected yet.</span>
+            }
+        </div>
+    }
+    else
+    {
+        <ol class="sensor-list">
+            @for (var n = 1; n <= Setup.SensorCount; n++)
+            {
+                var placed = Setup.SensorNumbered(n);
+                <li class="sensor-row">
+                    <span class="sensor-number">@n</span>
+                    <span class="sensor-spot @(placed is null ? "unplaced" : "")">@(placed?.Spot.Label ?? "Not placed")</span>
+                    <span class="sensor-link connected">Connected</span>
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SessionSetup Setup { get; set; } = default!;
+
+    private SessionSetup? subscribed;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(subscribed, Setup)) return;
+        if (subscribed is not null) subscribed.Changed -= OnChanged;
+        subscribed = Setup;
+        Setup.Changed += OnChanged;
+    }
+
+    private bool Searching => Setup.IsStarted && Setup.Step == SetupStep.Connect
+                              && Setup.StatusOf(SetupStep.Connect) == StepStatus.Active;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (subscribed is not null) subscribed.Changed -= OnChanged;
+    }
+}

@@ -88,21 +88,28 @@ public class TS5_UITests : BunitContext
         });
     }
 
-    // TC-5.5 (Unit): Verify Observation page includes sensor connect button, connected count,
-    // 5-sensor selector dropdown, all 6 graph options, and keeps the original 10-card layout.
+    // TC-5.5 (Unit): Verify the Observation page keeps its card layout, shows the body chart in the session
+    // column with no sensor count to choose (the connected sensors decide it), has Begin Session instead of
+    // Start Recording / Connect Sensors, and offers the sensor and 6-graph selectors on the graph card, with
+    // no sensors to pick before any connect.
     [Fact]
-    public void ObservationPage_HasSensorControlsDropdownsAndOriginalCards()
+    public void ObservationPage_HasPlacementBeginSessionAndGraphSelectors()
     {
         var cut = Render<Observation>();
 
         Assert.Equal(9, cut.FindAll(".observation-grid > .card").Count);
-        Assert.NotNull(cut.Find(".card.session .sensor-connect-btn"));
-        Assert.Contains("0 / 5", cut.Find(".card.session .sensor-count").TextContent);
+        Assert.Empty(cut.FindAll(".sensor-connect-btn"));
+        Assert.Empty(cut.FindAll(".recording-panel"));
+        Assert.Equal("Begin Session", cut.Find(".card.session-actions .action-btn").TextContent.Trim());
 
-        var sensorOptions = cut.FindAll(".card.session select.sensor-select option");
-        Assert.Equal(5, sensorOptions.Count);
+        Assert.Empty(cut.FindAll(".card.session select"));
+        Assert.Equal(10, cut.FindAll(".card.session .body-svg .spot").Count);
 
-        var graphOptions = cut.FindAll(".card.session select.graph-select option")
+        var sensorSelect = cut.Find(".card.mid-3 select.sensor-select");
+        Assert.True(sensorSelect.HasAttribute("disabled"));
+        Assert.Equal("No sensors", sensorSelect.QuerySelector("option")!.TextContent.Trim());
+
+        var graphOptions = cut.FindAll(".card.mid-3 select.graph-select option")
             .Select(o => o.GetAttribute("value"))
             .ToArray();
         Assert.Equal(

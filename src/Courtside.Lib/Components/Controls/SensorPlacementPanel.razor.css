@@ -1,0 +1,133 @@
+.placement-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    height: 100%;
+    min-height: 0;
+    padding: 0.85rem 1rem 1rem;
+}
+
+.placement-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.panel-title {
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.placement-count {
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--bs-secondary-color);
+}
+
+.placement-count.complete {
+    color: var(--bs-success);
+    font-weight: 600;
+}
+
+.placement-hint {
+    font-size: 0.8rem;
+    color: var(--bs-secondary-color);
+    min-height: 2.2em;
+}
+
+.body-chart {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.body-svg {
+    height: 100%;
+    width: 100%;
+    max-height: 100%;
+    max-width: 100%;
+    overflow: visible;
+}
+
+/* Placeholder figure */
+.figure circle,
+.figure rect,
+.figure path {
+    fill: var(--card-border);
+    stroke: none;
+}
+
+.figure polyline {
+    fill: none;
+    stroke: var(--card-border);
+    stroke-width: 16;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Spots */
+.spot {
+    outline: none;
+}
+
+.spot-hit {
+    fill: transparent;
+}
+
+.spot-ring {
+    fill: var(--card-bg, var(--bs-body-bg));
+    stroke: var(--bs-success);
+    stroke-width: 2;
+    transition: fill 0.2s ease, opacity 0.2s ease, stroke-width 0.2s ease;
+}
+
+.spot-number {
+    fill: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+/* Before Begin Session, and after placement is locked: show spots faintly, no interaction. */
+.spot.unavailable .spot-ring {
+    opacity: 0.25;
+    stroke-dasharray: 2 2;
+}
+
+.editing .spot.available {
+    cursor: pointer;
+}
+
+.editing .spot.available .spot-ring {
+    stroke-dasharray: 3 2;
+}
+
+.editing .spot.available:hover .spot-ring,
+.editing .spot.available:focus-visible .spot-ring {
+    fill: rgba(var(--bs-success-rgb), 0.25);
+    stroke-width: 3;
+}
+
+.spot.placed .spot-ring {
+    fill: var(--bs-success);
+    stroke: var(--bs-success);
+}
+
+.editing .spot.placed {
+    cursor: pointer;
+}
+
+.editing .spot.placed:hover .spot-ring,
+.editing .spot.placed:focus-visible .spot-ring {
+    fill: var(--bs-danger);
+    stroke: var(--bs-danger);
+}
+
+.spot:focus-visible .spot-hit {
+    stroke: var(--bs-primary);
+    stroke-width: 2;
+}

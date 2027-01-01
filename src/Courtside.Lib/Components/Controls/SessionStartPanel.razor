@@ -1,0 +1,336 @@
+@* Bottom-right card: the session progress bar (Connect, Placement, Calibrate, Live) and the buttons that
+   move through it. Connect comes first: the sensors found decide how many the user places. The Observation page passes the real camera and sensor calls; any left out
+   (as in the component tests) are simulated. *@
+@using SeniorDesign.Components.Controls.ViewModels
+@implements IDisposable
+
+<div class="session-start">
+    <div class="session-header">
+        <span class="panel-title">Session</span>
+        <span class="session-status @(Setup.IsLive ? "live" : "")">@StatusText</span>
+    </div>
+
+    <div class="steps-wrap">
+        <div class="track" aria-hidden="true">
+            <div class="track-fill" style="width: @FillPercent%"></div>
+        </div>
+        <ol class="steps">
+            @foreach (var step in SessionSetup.Steps)
+            {
+                var status = Setup.StatusOf(step);
+                <li class="step @CssFor(status)" title="@($"{NameOf(step)}: {LabelFor(status)}")">
+                    <span class="dot" role="img" aria-label="@($"{NameOf(step)}: {LabelFor(status)}")"></span>
+                    <span class="step-label">@NameOf(step)</span>
+                </li>
+            }
+        </ol>
+    </div>
+
+    <div class="action-row">
+        @if (!Setup.IsStarted)
+        {
+            <button class="btn btn-success action-btn primary" @onclick="Begin">Begin Session</button>
+        }
+        else if (Setup.IsLive)
+        {
+            <button class="btn btn-danger action-btn primary" @onclick="End">End Session</button>
+        }
+        else if (Setup.IsReadyToRecord)
+        {
+            <button class="btn btn-outline-secondary action-btn" disabled="@startingRecording" @onclick="BackToCalibrate">Back</button>
+            <button class="btn btn-success action-btn primary" disabled="@startingRecording" @onclick="StartRecordingAsync">
+                @if (startingRecording)
+                {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>Starting…</span>
+                }
+                else
+                {
+                    <span class="record-dot" aria-hidden="true"></span>
+                    <span>Start Recording</span>
+                }
+            </button>
+        }
+        else if (Setup.Step == SetupStep.Connect)
+        {
+            <button class="btn btn-outline-secondary action-btn" @onclick="End">Cancel</button>
+            @if (Setup.StatusOf(SetupStep.Connect) == StepStatus.Failed)
+            {
+                <button class="btn btn-success action-btn primary" @onclick="ConnectAsync">Retry</button>
+            }
+            else
+            {
+                <button class="btn btn-success action-btn primary" disabled>
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>Connecting…</span>
+                </button>
+            }
+        }
+        else if (Setup.Step == SetupStep.Placement)
+        {
+            <button class="btn btn-outline-secondary action-btn" @onclick="End">Cancel</button>
+            <button class="btn btn-outline-secondary action-btn" @onclick="ScanAgainAsync">Scan Again</button>
+            <button class="btn btn-success action-btn primary" disabled="@(!Setup.PlacementComplete)" @onclick="Setup.CompleteStep">Next</button>
+        }
+        else if (Setup.Step == SetupStep.Calibrate)
+        {
+            <button class="btn btn-outline-secondary action-btn" disabled="@(countdown is not null)" @onclick="BackToPlacement">Back</button>
+            <button class="btn btn-success action-btn primary" disabled="@(countdown is not null)" @onclick="CalibrateAsync">
+                @if (countdown is { } s)
+                {
+                    <span>Hold still… @s</span>
+                }
+                else
+                {
+                    <span>@(Setup.StatusOf(SetupStep.Calibrate) == StepStatus.Failed ? "Retry Calibration" : "Calibrate")</span>
+                }
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SessionSetup Setup { get; set; } = default!;
+
+    /// <summary>Connects the camera. Null = simulated.</summary>
+    [Parameter] public Func<CancellationToken, Task<bool>>? ConnectCamera { get; set; }
+
+    /// <summary>
+    /// Scans for sensors and connects every one it finds; returns how many are connected. That number is
+    /// how many the user places. It may also call <see cref="SessionSetup.SetConnectedSensors"/> as sensors
+    /// arrive, to show them in the list during the scan. Null = simulated.
+    /// </summary>
+    [Parameter] public Func<CancellationToken, Task<int>>? ConnectSensors { get; set; }
+
+    /// <summary>Calibrates the sensors while the player stands still. Null = simulated.</summary>
+    [Parameter] public Func<CancellationToken, Task<bool>>? Calibrate { get; set; }
+
+    /// <summary>Starts recording (camera and sensor data) when the user presses Start Recording. Null = simulated.</summary>
+    [Parameter] public Func<CancellationToken, Task<bool>>? StartRecording { get; set; }
+
+    /// <summary>Runs when the session ends or setup is cancelled (stop recording, stop streaming). Null = nothing to stop.</summary>
+    [Parameter] public Func<Task>? EndSession { get; set; }
+
+    /// <summary>How long the player holds still during calibration.</summary>
+    [Parameter] public int CalibrationSeconds { get; set; } = 3;
+
+    private SessionSetup? subscribed;
+    private CancellationTokenSource? cts;
+    private int? countdown;
+    private bool cameraConnected;
+    private bool startingRecording;
+    private bool recordingFailed;
+
+    private string StatusText => !Setup.IsStarted ? "Not started" : Setup.Step switch
+    {
+        SetupStep.Connect when Setup.StatusOf(SetupStep.Connect) == StepStatus.Failed =>
+            cameraConnected ? "No sensors found" : "Couldn't connect the camera",
+        SetupStep.Connect when !cameraConnected => "Connecting camera…",
+        SetupStep.Connect => Setup.SensorCount == 0 ? "Searching for sensors…" : $"Searching for sensors… {Setup.SensorCount} found",
+        SetupStep.Placement => $"Place the {Setup.SensorCount} sensor{(Setup.SensorCount == 1 ? "" : "s")} on the body chart",
+        SetupStep.Calibrate when countdown is not null => "Calibrating, hold still",
+        SetupStep.Calibrate => "Put the sensors on, then calibrate",
+        SetupStep.Live when Setup.IsLive => "Live · recording",
+        SetupStep.Live when recordingFailed => "Couldn't start recording",
+        SetupStep.Live => "Ready, press Start Recording",
+        _ => "",
+    };
+
+    // The green fill runs from the first dot to the last finished one.
+    private int FillPercent
+    {
+        get
+        {
+            var lastDone = -1;
+            for (var i = 0; i < SessionSetup.Steps.Length; i++)
+                if (Setup.StatusOf(SessionSetup.Steps[i]) == StepStatus.Done) lastDone = i;
+            return lastDone <= 0 ? 0 : lastDone * 100 / (SessionSetup.Steps.Length - 1);
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(subscribed, Setup)) return;
+        if (subscribed is not null) subscribed.Changed -= OnChanged;
+        subscribed = Setup;
+        Setup.Changed += OnChanged;
+    }
+
+    private Task Begin()
+    {
+        CancelWork();
+        cameraConnected = false;
+        recordingFailed = false;
+        Setup.Begin();
+        return ConnectAsync();
+    }
+
+    private async Task End()
+    {
+        CancelWork();
+        cameraConnected = false;
+        recordingFailed = false;
+        Setup.End();
+        if (EndSession is not null) await EndSession();
+    }
+
+    private void BackToPlacement()
+    {
+        CancelWork();
+        Setup.BackToPlacement();
+    }
+
+    // Placement's Scan Again: back to Connect to pick up sensors switched on since (or drop ones switched off).
+    private Task ScanAgainAsync()
+    {
+        CancelWork();
+        cameraConnected = false;
+        Setup.BackToConnect();
+        return ConnectAsync();
+    }
+
+    // The Connect step: the camera, then a scan. Whatever sensors connect is how many the user places.
+    private async Task ConnectAsync()
+    {
+        if (Setup.Step != SetupStep.Connect) return;
+        if (Setup.StatusOf(SetupStep.Connect) == StepStatus.Failed) Setup.BackToConnect();   // Retry
+
+        var ct = NewToken();
+        try
+        {
+            cameraConnected = await (ConnectCamera ?? SimulateCameraAsync)(ct);
+            if (!cameraConnected) { Setup.FailStep(); return; }
+            Setup.SetConnectedSensors(0);
+            StateHasChanged();
+
+            var found = await (ConnectSensors ?? SimulateSensorsAsync)(ct);
+            Setup.SetConnectedSensors(found);
+
+            if (Setup.SensorCount > 0) Setup.CompleteStep();   // now on Placement
+            else Setup.FailStep();
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancel or leaving the page while connecting.
+        }
+    }
+
+    private async Task CalibrateAsync()
+    {
+        var ct = NewToken();
+        try
+        {
+            var calibration = (Calibrate ?? SimulateCalibrationAsync)(ct);
+            for (var s = CalibrationSeconds; s > 0; s--)
+            {
+                countdown = s;
+                StateHasChanged();
+                await Task.Delay(1000, ct);
+            }
+            var ok = await calibration;
+            countdown = null;
+
+            if (ok) Setup.CompleteStep();   // now Live
+            else Setup.FailStep();
+        }
+        catch (OperationCanceledException)
+        {
+            countdown = null;
+        }
+    }
+
+    private void BackToCalibrate()
+    {
+        CancelWork();
+        recordingFailed = false;
+        Setup.BackToCalibrate();
+    }
+
+    private async Task StartRecordingAsync()
+    {
+        var ct = NewToken();
+        startingRecording = true;
+        recordingFailed = false;
+        try
+        {
+            var ok = await (StartRecording ?? SimulateRecordingAsync)(ct);
+            if (ok) Setup.CompleteStep();   // Live dot lit: recording
+            else recordingFailed = true;
+        }
+        catch (OperationCanceledException)
+        {
+            // Back, End or leaving the page while starting.
+        }
+        finally
+        {
+            startingRecording = false;
+        }
+    }
+
+    private static async Task<bool> SimulateRecordingAsync(CancellationToken ct)
+    {
+        await Task.Delay(400, ct);
+        return true;
+    }
+
+    private CancellationToken NewToken()
+    {
+        CancelWork();
+        cts = new CancellationTokenSource();
+        return cts.Token;
+    }
+
+    private void CancelWork()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = null;
+        countdown = null;
+    }
+
+    private static async Task<bool> SimulateCameraAsync(CancellationToken ct)
+    {
+        await Task.Delay(Random.Shared.Next(700, 1200), ct);
+        return true;
+    }
+
+    private const int SimulatedSensorCount = 3;
+
+    private async Task<int> SimulateSensorsAsync(CancellationToken ct)
+    {
+        for (var n = 1; n <= SimulatedSensorCount; n++)
+        {
+            await Task.Delay(Random.Shared.Next(400, 900), ct);
+            Setup.SetConnectedSensors(n);
+        }
+        return SimulatedSensorCount;
+    }
+
+    private static Task<bool> SimulateCalibrationAsync(CancellationToken ct) => Task.FromResult(true);
+
+    private static string NameOf(SetupStep step) => step.ToString();
+
+    private static string CssFor(StepStatus status) => status switch
+    {
+        StepStatus.Active => "connecting",
+        StepStatus.Done => "on",
+        StepStatus.Failed => "failed",
+        _ => "off",
+    };
+
+    private static string LabelFor(StepStatus status) => status switch
+    {
+        StepStatus.Active => "in progress",
+        StepStatus.Done => "done",
+        StepStatus.Failed => "failed",
+        _ => "not started",
+    };
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        CancelWork();
+        if (subscribed is not null) subscribed.Changed -= OnChanged;
+    }
+}

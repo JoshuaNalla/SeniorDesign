@@ -22,6 +22,17 @@ namespace SeniorDesign.Sensors.XSens
         private int _livePacketLogCount = 0;
 
         public SensorState State => _state;
+
+        public int ConnectedCount
+        {
+            get
+            {
+                lock (Lock)
+                {
+                    return ConnectedBluetoothSensors.Count;
+                }
+            }
+        }
         public event Action<string>? SensorConnected;
 
         #region [ constructor ]
@@ -445,6 +456,50 @@ namespace SeniorDesign.Sensors.XSens
             catch (Exception ex)
             {
                 CrashLog.Error("XSens.EndStream", ex);
+                throw;
+            }
+            finally
+            {
+                _stateGate.Release();
+            }
+        }
+
+        public async Task<bool> CalibrateAsync()
+        {
+            CrashLog.Write("XSens.Calibrate", $"CalibrateAsync called (state={_state})");
+            await _stateGate.WaitAsync();
+            try
+            {
+                // The heading reset only takes effect while measuring.
+                if (_state != SensorState.Streaming)
+                    return false;
+
+                List<XsDotDevice> snapshot;
+                lock (Lock)
+                {
+                    snapshot = [.. ConnectedBluetoothSensors];
+                }
+
+                if (snapshot.Count == 0)
+                    return false;
+
+                bool result = true;
+                foreach (var device in snapshot)
+                {
+                    bool reset;
+                    lock (_sdkLock)
+                    {
+                        reset = device.resetOrientation(XsResetMethod.XRM_Heading);
+                    }
+                    CrashLog.Write("XSens.Calibrate", $"device.resetOrientation(Heading) returned {reset}");
+                    result = result && reset;
+                }
+
+                return result;
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Error("XSens.Calibrate", ex);
                 throw;
             }
             finally

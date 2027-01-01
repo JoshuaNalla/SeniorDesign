@@ -61,6 +61,16 @@ public sealed class RecordingSession
     /// <summary>Raised whenever State, Error or the saved clip changes.</summary>
     public event Action? Changed;
 
+    /// <summary>
+    /// Connects to the camera and checks that it answers (lists its clips), without recording.
+    /// Throws if the camera can't be reached. Used by the session setup's Connect step.
+    /// </summary>
+    public async Task ConnectCameraAsync(CancellationToken ct = default)
+    {
+        await _camera.ConnectAsync(ct);
+        await _camera.ListClipsAsync(ct);
+    }
+
     public async Task StartAsync(CancellationToken ct = default)
     {
         if (!CanStart) return;

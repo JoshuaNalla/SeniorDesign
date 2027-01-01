@@ -1,0 +1,107 @@
+@* Right-hand column of the Observation page: where the sensors go on the body. The count is however many
+   sensors connected in the Connect step; during Placement the user must click exactly that many spots.
+   The figure is a placeholder drawing for now (we can change it into something better of course); the spots and the rules around them are the real part. *@
+@using SeniorDesign.Components.Controls.ViewModels
+@implements IDisposable
+
+<div class="placement-panel @(Setup.CanEditPlacement ? "editing" : "")">
+    <div class="placement-header">
+        <span class="panel-title">Sensor Placement</span>
+        @if (Setup.SensorCount > 0)
+        {
+            <span class="placement-count @(Setup.PlacementComplete ? "complete" : "")">
+                @Setup.Placed.Count of @Setup.SensorCount placed
+            </span>
+        }
+    </div>
+
+    <div class="placement-hint">@Hint</div>
+
+    <div class="body-chart">
+        <svg viewBox="0 0 200 400" class="body-svg" role="group" aria-label="Body chart">
+            @* Placeholder figure: head, torso, arms and legs. *@
+            <g class="figure" aria-hidden="true">
+                <circle cx="100" cy="40" r="22" />
+                <rect x="92" y="60" width="16" height="16" rx="4" />
+                <path d="M68 78 Q100 70 132 78 L124 205 Q100 214 76 205 Z" />
+                <polyline points="68,82 54,150 41,215" />
+                <polyline points="132,82 146,150 159,215" />
+                <polyline points="88,205 85,290 84,372" />
+                <polyline points="112,205 115,290 116,372" />
+            </g>
+
+            @foreach (var spot in SessionSetup.Spots)
+            {
+                var placed = Setup.SensorAt(spot.Id);
+                var available = placed is null && Setup.CanEditPlacement && !Setup.PlacementComplete;
+                var clickable = Setup.CanEditPlacement && (placed is not null || available);
+                <g class="spot @SpotCss(placed, available)"
+                   tabindex="@(clickable ? 0 : -1)"
+                   role="button"
+                   aria-pressed="@(placed is not null ? "true" : "false")"
+                   aria-disabled="@(clickable ? "false" : "true")"
+                   aria-label="@SpotLabel(spot, placed)"
+                   @onclick="() => Toggle(spot.Id, clickable)"
+                   @onkeydown="e => OnSpotKey(e, spot.Id, clickable)">
+                    <title>@SpotLabel(spot, placed)</title>
+                    <circle class="spot-hit" cx="@spot.X" cy="@spot.Y" r="13" />
+                    <circle class="spot-ring" cx="@spot.X" cy="@spot.Y" r="8.5" />
+                    @if (placed is not null)
+                    {
+                        @* Razor reserves <text> inside code blocks, so the SVG text element is written as markup. *@
+                        @NumberLabel(spot, placed.Number)
+                    }
+                </g>
+            }
+        </svg>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SessionSetup Setup { get; set; } = default!;
+
+    private SessionSetup? subscribed;
+
+    private string Hint =>
+        !Setup.IsStarted ? "Press Begin Session to connect and place sensors."
+        : Setup.Step == SetupStep.Connect ? "Connecting sensors. You'll place each one found."
+        : !Setup.CanEditPlacement ? "Placement is locked for this session."
+        : Setup.PlacementComplete ? "All sensors placed. Click a numbered spot to remove it, or press Next."
+        : $"Click {Setup.SensorCount - Setup.Placed.Count} more spot{(Setup.SensorCount - Setup.Placed.Count == 1 ? "" : "s")} where the sensors will go.";
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(subscribed, Setup)) return;
+        if (subscribed is not null) subscribed.Changed -= OnChanged;
+        subscribed = Setup;
+        Setup.Changed += OnChanged;
+    }
+
+    private void Toggle(string spotId, bool clickable)
+    {
+        if (clickable) Setup.ToggleSpot(spotId);
+    }
+
+    private void OnSpotKey(KeyboardEventArgs e, string spotId, bool clickable)
+    {
+        if (e.Key is "Enter" or " ") Toggle(spotId, clickable);
+    }
+
+    private static MarkupString NumberLabel(BodySpot spot, int number) =>
+        new(FormattableString.Invariant(
+            // Styled inline: scoped CSS doesn't reach markup written this way.
+            $"<text class=\"spot-number\" x=\"{spot.X}\" y=\"{spot.Y + 3.6}\" text-anchor=\"middle\" fill=\"#fff\" font-size=\"10\" font-weight=\"700\" pointer-events=\"none\">{number}</text>"));
+
+    private static string SpotCss(PlacedSensor? placed, bool available) =>
+        placed is not null ? "placed" : available ? "available" : "unavailable";
+
+    private static string SpotLabel(BodySpot spot, PlacedSensor? placed) =>
+        placed is null ? spot.Label : $"Sensor {placed.Number}: {spot.Label}";
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (subscribed is not null) subscribed.Changed -= OnChanged;
+    }
+}

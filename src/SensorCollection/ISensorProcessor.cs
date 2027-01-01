@@ -17,6 +17,10 @@ internal interface ISensorProcessor : IDisposable
     public static abstract ISensorProcessor Instance { get; }
 
     public SensorState State { get; }
+
+    /// <summary>How many sensors are connected right now, including ones from earlier scans.</summary>
+    public int ConnectedCount { get; }
+
     public event Action<string>? SensorConnected;
 
     /// <summary>
@@ -33,6 +37,13 @@ internal interface ISensorProcessor : IDisposable
     /// End live data streaming from sensors.
     /// </summary>
     public Task<bool> EndDataLivestreamAsync();
+
+    /// <summary>
+    /// Calibrate the streaming sensors while the player stands still: resets each sensor's heading,
+    /// so yaw reads zero in the current pose. Roll and pitch are not zeroed (they stay relative to
+    /// gravity). Returns false if no sensor is streaming or any reset fails.
+    /// </summary>
+    public Task<bool> CalibrateAsync();
 
     /// <summary>
     /// Disconnect from all connected sensors.

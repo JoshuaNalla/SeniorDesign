@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 #Data, debug, and test
 DataAndDebug/
+
+# Local Visual Studio launch profile
+Properties/launchSettings.json

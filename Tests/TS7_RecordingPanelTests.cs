@@ -41,12 +41,15 @@ public class TS7_RecordingPanelTests : BunitContext, IDisposable
     [Fact]
     public void Initially_StartEnabled_StopDisabled_NoTimerOrVideo()
     {
-        var cut = Render<Observation>();
+        // The recording panel is no longer on the Observation page (Begin Session replaces it), so its buttons
+        // are checked on the panel itself and the camera card on the page.
+        var panel = Render<RecordingPanel>();
+        var page = Render<Observation>();
 
-        Assert.False(cut.Find(".start-btn").HasAttribute("disabled"));
-        Assert.True(cut.Find(".stop-btn").HasAttribute("disabled"));
-        Assert.Empty(cut.FindAll(".rec-timer"));
-        Assert.Empty(cut.FindAll(".card.camera video"));
+        Assert.False(panel.Find(".start-btn").HasAttribute("disabled"));
+        Assert.True(panel.Find(".stop-btn").HasAttribute("disabled"));
+        Assert.Empty(panel.FindAll(".rec-timer"));
+        Assert.Empty(page.FindAll(".card.camera video"));
     }
 
     // TC-7.2 (Unit): Verify that clicking Start begins recording, shows the timer next to Start,
@@ -71,19 +74,20 @@ public class TS7_RecordingPanelTests : BunitContext, IDisposable
     [Fact]
     public void ClickStop_SavesClip_AndShowsVideoInCameraCard()
     {
-        var cut = Render<Observation>();
-        cut.Find(".start-btn").Click();
-        cut.WaitForState(() => _session.State == RecordingState.Recording);
-        cut.Find(".stop-btn").Click();
+        var panel = Render<RecordingPanel>();
+        var page = Render<Observation>();
+        panel.Find(".start-btn").Click();
+        panel.WaitForState(() => _session.State == RecordingState.Recording);
+        panel.Find(".stop-btn").Click();
 
-        cut.WaitForAssertion(() =>
+        page.WaitForAssertion(() =>
         {
             Assert.False(_camera.IsRecording);
-            Assert.Empty(cut.FindAll(".rec-timer"));
-            Assert.True(cut.Find(".stop-btn").HasAttribute("disabled"));
-            Assert.False(cut.Find(".start-btn").HasAttribute("disabled"));
+            Assert.Empty(panel.FindAll(".rec-timer"));
+            Assert.True(panel.Find(".stop-btn").HasAttribute("disabled"));
+            Assert.False(panel.Find(".start-btn").HasAttribute("disabled"));
 
-            var video = cut.Find(".card.camera video");
+            var video = page.Find(".card.camera video");
             Assert.StartsWith("https://videos.test/", video.GetAttribute("src"));
             Assert.EndsWith("GOPR0001.MP4", video.GetAttribute("src"));
         });

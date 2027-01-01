@@ -40,7 +40,9 @@
             }
         </div>
 
-        <div class="card sensor-placement"></div>
+        <div class="card sensor-placement">
+            <SensorListPanel Setup="setup" />
+        </div>
 
         <div class="card mid-1"></div>
         <div class="card mid-2"></div>
@@ -49,7 +51,29 @@
             <div class="graph-panel">
                 <div class="graph-header">
                     <span class="panel-title">@SelectedGraphLabel</span>
-                    <span class="graph-subtitle">Sensor @(selectedSensorIndex + 1)</span>
+                    <div class="graph-selectors">
+                        @* Only the sensors that are connected can be picked. *@
+                        <select class="form-select form-select-sm sensor-select" aria-label="Sensor"
+                                disabled="@(DisplayedConnectedCount == 0)" @bind="selectedSensorIndex">
+                            @if (DisplayedConnectedCount == 0)
+                            {
+                                <option value="0">No sensors</option>
+                            }
+                            @for (int i = 0; i < DisplayedConnectedCount; i++)
+                            {
+                                var sensorId = i < LiveSensorIds.Count ? LiveSensorIds[i] : null;
+                                <option value="@i">
+                                    @(sensorId is not null ? $"Sensor {i + 1} ({sensorId})" : $"Sensor {i + 1}")
+                                </option>
+                            }
+                        </select>
+                        <select class="form-select form-select-sm graph-select" aria-label="Graph" @bind="selectedGraphField">
+                            @foreach (var option in GraphOptions)
+                            {
+                                <option value="@option.Field">@option.Label</option>
+                            }
+                        </select>
+                    </div>
                 </div>
                 <div class="graph-body">
                     <ErrorBoundary>
@@ -61,7 +85,7 @@
                             else
                             {
                                 <div class="graph-placeholder">
-                                    <span>@(DisplayedConnectedCount > 0 ? $"Waiting for data from Sensor {selectedSensorIndex + 1}…" : "Connect sensors to view live graph")</span>
+                                    <span>@(DisplayedConnectedCount > 0 ? $"Waiting for data from Sensor {selectedSensorIndex + 1}…" : "Begin a session to view the live graph")</span>
                                 </div>
                             }
                         </ChildContent>
@@ -76,62 +100,21 @@
         <div class="card mid-5"></div>
         <div class="card mid-6"></div>
         <div class="card session">
-            <RecordingPanel />
-            <div class="sensor-panel">
-                <div class="panel-title">Sensors</div>
-
-                <button class="btn btn-primary sensor-connect-btn" disabled="@isConnectingSensors" @onclick="ConnectSensorsAsync">
-                    @if (isConnectingSensors)
-                    {
-                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                        <span>Connecting…</span>
-                    }
-                    else
-                    {
-                        <span>Connect Sensors</span>
-                    }
-                </button>
-
-                <div class="sensor-status-box">
-                    <div class="sensor-count-row">
-                        <span class="sensor-status-label">Connected</span>
-                        <span class="badge @(DisplayedConnectedCount > 0 ? "text-bg-success" : "text-bg-secondary") sensor-count">
-                            @DisplayedConnectedCount / @MaxSensors
-                        </span>
-                    </div>
-                    <div class="sensor-status-text">@SensorStatusText</div>
-                </div>
-
-                <div class="selector-group">
-                    <label class="selector-label" for="sensor-select">Sensor</label>
-                    <select id="sensor-select" class="form-select form-select-sm sensor-select" @bind="selectedSensorIndex">
-                        @for (int i = 0; i < MaxSensors; i++)
-                        {
-                            var sensorId = i < LiveSensorIds.Count ? LiveSensorIds[i] : null;
-                            <option value="@i">
-                                @(sensorId is not null ? $"Sensor {i + 1} ({sensorId})" : $"Sensor {i + 1}")
-                            </option>
-                        }
-                    </select>
-                </div>
-
-                <div class="selector-group">
-                    <label class="selector-label" for="graph-select">Graph</label>
-                    <select id="graph-select" class="form-select form-select-sm graph-select" @bind="selectedGraphField">
-                        @foreach (var option in GraphOptions)
-                        {
-                            <option value="@option.Field">@option.Label</option>
-                        }
-                    </select>
-                </div>
-
-                @if (!string.IsNullOrEmpty(sensorErrorMessage))
-                {
-                    <div class="alert alert-danger sensor-error" role="alert">@sensorErrorMessage</div>
-                }
-            </div>
+            <SensorPlacementPanel Setup="setup" />
+            @if (SetupErrorText is { } setupErrorText)
+            {
+                <div class="alert alert-danger sensor-error mx-3 mb-3" role="alert">@setupErrorText</div>
+            }
         </div>
-        <div class="card session-actions"></div>
+        <div class="card session-actions">
+            <SessionStartPanel Setup="setup"
+                               ConnectCamera="ConnectCameraAsync"
+                               ConnectSensors="ConnectSensorsAsync"
+                               Calibrate="CalibrateAsync"
+                               StartRecording="StartRecordingAsync"
+                               EndSession="EndSessionAsync"
+                               CalibrationSeconds="CalibrationSeconds" />
+        </div>
     </div>
 </div>
 
@@ -150,12 +133,19 @@
         new(SensorPacketField.ZAcceleration, "Acceleration Z"),
     ];
 
+    // Sensor count, placement and the session's setup steps, shared by the placement, sensor list and session panels.
+    private readonly SessionSetup setup = new();
+
+    // How long the player holds still before the heading reset.
+    private const int CalibrationSeconds = 3;
+
     private ISensorProcessor? sensorProcessor;
     private SensorController? sensorController;
-    private bool isSensorConnected;
-    private bool isConnectingSensors;
     private int connectedCount;
-    private string? sensorErrorMessage;
+    private string? setupError;
+
+    // Setup problems from this page, or a camera error from the recording session.
+    private string? SetupErrorText => setupError ?? Session.Error;
 
     private int selectedSensorIndex;
     private SensorPacketField selectedGraphField = GraphOptions[0].Field;
@@ -169,13 +159,6 @@
                 .ToList();
 
     private int DisplayedConnectedCount => Math.Min(MaxSensors, Math.Max(connectedCount, LiveSensorIds.Count));
-
-    private string SensorStatusText =>
-        isConnectingSensors
-            ? $"Connecting… ({DisplayedConnectedCount})"
-            : isSensorConnected || DisplayedConnectedCount > 0
-                ? $"Connected ({DisplayedConnectedCount})"
-                : "Not Connected";
 
     private string SelectedGraphLabel =>
         GraphOptions.FirstOrDefault(g => g.Field == selectedGraphField)?.Label ?? selectedGraphField.ToString();
@@ -208,6 +191,10 @@
             sensorProcessor.SensorConnected += OnSensorConnected;
             sensorController = SensorController.Instance;
             sensorController.Init(RefreshSensors);
+
+            // Sensors stay connected when you switch pages; count them so the graph can still pick them.
+            connectedCount = Math.Min(MaxSensors, sensorProcessor.ConnectedCount);
+            if (connectedCount > 0) StateHasChanged();
         }
         catch (Exception ex)
         {
@@ -215,50 +202,141 @@
         }
     }
 
-    private async Task ConnectSensorsAsync()
+    // Session panel, Connect step: checks the camera answers before any sensor is connected.
+    private async Task<bool> ConnectCameraAsync(CancellationToken ct)
     {
-        CrashLog.Write("Observation.ConnectSensorsAsync", "Button clicked");
-        sensorErrorMessage = null;
-        connectedCount = 0;
-        isSensorConnected = false;
-        isConnectingSensors = true;
-        await InvokeAsync(StateHasChanged);
+        setupError = null;
+        try
+        {
+            await Session.ConnectCameraAsync(ct);
+            return true;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Observation.ConnectCameraAsync", ex);
+            setupError = $"Couldn't connect to the camera: {ex.Message}";
+            return false;
+        }
+    }
 
+    // Session panel, Connect step: scans for the whole scan window and connects every sensor in range.
+    // However many are connected at the end (earlier scans included) is how many the user places.
+    // Returns 0 to fail the step. As each sensor arrives, OnSensorConnected updates the count on screen.
+    private async Task<int> ConnectSensorsAsync(CancellationToken ct)
+    {
         try
         {
             var processor = sensorProcessor ??= SensorProcessorFactory.GetSensorProcessor();
             var controller = sensorController ??= SensorController.Instance;
             controller.Init(RefreshSensors);
 
-            CrashLog.Write("Observation.ConnectSensorsAsync", "Calling ConnectNearbySensorsAsync");
-            isSensorConnected = await processor.ConnectNearbySensorsAsync();
-            CrashLog.Write("Observation.ConnectSensorsAsync", $"ConnectNearbySensorsAsync returned {isSensorConnected}");
+            // A scan is refused while streaming (Scan Again or Retry after an earlier connect), so stop first.
+            if (processor.State == SensorState.Streaming)
+                await processor.EndDataLivestreamAsync();
 
-            bool started = await processor.BeginDataLivestreamAsync();
-            CrashLog.Write("Observation.ConnectSensorsAsync", $"BeginDataLivestreamAsync returned {started}");
+            // Sensors still connected from an earlier scan don't announce themselves again, so show them now.
+            setup.SetConnectedSensors(processor.ConnectedCount);
 
-            isConnectingSensors = false;
-            await InvokeAsync(StateHasChanged);
+            CrashLog.Write("Observation.ConnectSensorsAsync", "Starting sensor scan");
+            await processor.ConnectNearbySensorsAsync(ct: ct);
+            ct.ThrowIfCancellationRequested();
 
+            var count = processor.ConnectedCount;
+            connectedCount = Math.Min(MaxSensors, count);
+            if (count == 0)
+            {
+                setupError = "No sensors found. Make sure they're switched on and nearby, then Retry.";
+                return 0;
+            }
+            if (count > MaxSensors)
+                setupError = $"{count} sensors connected; only the first {MaxSensors} are used.";
+
+            // Start measuring now, so the graph is live while the user places the sensors and calibrates.
+            if (!await processor.BeginDataLivestreamAsync())
+            {
+                setupError = "The sensors connected but didn't start streaming. Retry to reconnect them.";
+                return 0;
+            }
             _ = controller.Bind();
+
+            return connectedCount;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             CrashLog.Error("Observation.ConnectSensorsAsync", ex);
-            sensorErrorMessage = ex.Message;
-            isConnectingSensors = false;
-            await InvokeAsync(StateHasChanged);
+            setupError = $"Couldn't connect the sensors: {ex.Message}";
+            return 0;
         }
     }
 
+    // Session panel, Calibrate step: the panel counts down while the player holds still; the heading reset
+    // happens at the end of the countdown, in the pose they held.
+    private async Task<bool> CalibrateAsync(CancellationToken ct)
+    {
+        setupError = null;
+        await Task.Delay(TimeSpan.FromSeconds(CalibrationSeconds), ct);
+        try
+        {
+            var processor = sensorProcessor ??= SensorProcessorFactory.GetSensorProcessor();
+            if (await processor.CalibrateAsync()) return true;
+            setupError = "Calibration failed. Check the sensors are on and streaming, then retry.";
+            return false;
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Observation.CalibrateAsync", ex);
+            setupError = $"Calibration failed: {ex.Message}";
+            return false;
+        }
+    }
+
+    // Session panel, Start Recording: starts the camera. A failure is shown from Session.Error.
+    private async Task<bool> StartRecordingAsync(CancellationToken ct)
+    {
+        setupError = null;
+        await Session.StartAsync(ct);
+        return Session.State == RecordingState.Recording;
+    }
+
+    // Session panel, End Session or Cancel: stops the camera (which saves the clip) and the sensor stream.
+    private async Task EndSessionAsync()
+    {
+        setupError = null;
+        try
+        {
+            if (Session.CanStop)
+                await Session.StopAsync();
+            if (sensorProcessor?.State == SensorState.Streaming)
+                await sensorProcessor.EndDataLivestreamAsync();
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Observation.EndSessionAsync", ex);
+            setupError = $"Couldn't end the session cleanly: {ex.Message}";
+        }
+    }
+
+    // Raised on the SDK's thread as each sensor connects during a scan: show it in the list right away.
     private void OnSensorConnected(string key)
     {
         try
         {
             CrashLog.Write("Observation.OnSensorConnected", $"Sensor connected: {key}");
-            if (connectedCount < MaxSensors)
-                connectedCount++;
-            _ = InvokeAsync(StateHasChanged);
+            connectedCount = Math.Min(MaxSensors, sensorProcessor?.ConnectedCount ?? connectedCount + 1);
+            var count = connectedCount;
+            _ = InvokeAsync(() =>
+            {
+                setup.SetConnectedSensors(count);   // ignored unless on the Connect step
+                StateHasChanged();
+            });
         }
         catch (Exception ex)
         {

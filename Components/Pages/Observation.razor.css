@@ -1,7 +1,13 @@
 
+.page-fill {
+    height: calc(100vh - 103px);
+    min-height: 540px;
+}
+
 .observation-grid {
     display: grid;
-    gap: 1.25rem;
+    gap: 1rem;
+    min-height: 0;
     grid-template-columns: 1.6fr 2.0fr 3.4fr 2.0fr;
     grid-template-rows: repeat(4, minmax(0, 1fr));
     grid-template-areas:
@@ -12,8 +18,8 @@
 }
 
 /* Grid area mappings */
-.camera           { grid-area: camera;  min-height: 260px; overflow: hidden; }
-.sensor-placement { grid-area: sensor;  min-height: 260px; }
+.camera           { grid-area: camera;  min-height: 0; overflow: hidden; }
+.sensor-placement { grid-area: sensor;  min-height: 0; overflow: hidden; }
 
 .camera-video {
     display: flex;
@@ -117,16 +123,21 @@
     font-size: 1.4rem;
 }
 
-.mid-1            { grid-area: mid1;    min-height: 120px; }
-.mid-2            { grid-area: mid2;    min-height: 120px; }
-.mid-3            { grid-area: mid3;    min-height: 120px; overflow: hidden; }
-.mid-5            { grid-area: mid5;    min-height: 120px; }
-.mid-6            { grid-area: mid6;    min-height: 120px; }
+.mid-1            { grid-area: mid1;    min-height: 0; overflow: hidden; }
+.mid-2            { grid-area: mid2;    min-height: 0; overflow: hidden; }
+.mid-3            { grid-area: mid3;    min-height: 0; overflow: hidden; }
+.mid-5            { grid-area: mid5;    min-height: 0; overflow: hidden; }
+.mid-6            { grid-area: mid6;    min-height: 0; overflow: hidden; }
 .session          { grid-area: session; min-height: 0; overflow: hidden; }
-.session-actions  { grid-area: actions; min-height: 150px; overflow: hidden; }
+.session-actions  { grid-area: actions; min-height: 0; overflow: hidden; }
 
 /* Responsive collapse on smaller screens */
 @media (max-width: 900px) {
+    .page-fill {
+        height: auto;
+        min-height: calc(100vh - 103px);
+    }
+
     .observation-grid {
         grid-template-columns: 1fr 1fr;
         grid-template-rows: auto;
@@ -139,6 +150,12 @@
             "session session"
             "actions actions";
     }
+
+    .camera           { min-height: 240px; }
+    .sensor-placement { min-height: 220px; }
+    .mid-1, .mid-2, .mid-3, .mid-5, .mid-6 { min-height: 120px; }
+    .session          { min-height: 320px; }
+    .session-actions  { min-height: 140px; }
 }
 
 @media (max-width: 600px) {

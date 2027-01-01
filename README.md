@@ -11,7 +11,7 @@ Developed at Penn State Behrend by developers
 ## Running the App
 
 ### Visual Studio
-1. Open `SeniorDesign.sln`.
+1. Open `SeniorDesign.slnx`.
 2. Set **`Courtside.App`** (`src/Courtside.App`) as the startup project.
 3. Select **Windows Machine** and press **F5**.
 
